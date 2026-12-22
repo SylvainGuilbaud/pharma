@@ -15,18 +15,18 @@ Toutes les données sont **fictives** (laboratoires, pharmacies, prix, volumes) 
 ## Schémas
 
 ### Architecture
-![Architecture](docs/pharma/architecture.png)
+![Architecture](docs/pharma/architecture-fr.png)
 
 ### Cas d'usage
-![Cas d'usage](docs/pharma/cas-usage.png)
+![Cas d'usage](docs/pharma/cas-usage-fr.png)
 
 ### Circuits de traitement d'une commande
-![Circuits de validation](docs/pharma/circuits-validation.png)
+![Circuits de validation](docs/pharma/circuits-validation-fr.png)
 
 ### Scénarios de démonstration
-![Scénarios de démo](docs/pharma/scenarios-demo.png)
+![Scénarios de démo](docs/pharma/scenarios-demo-fr.png)
 
-Les PNG sont générés par `python3 docs/pharma/generer_schemas.py` (matplotlib).
+Les PNG sont générés par `python3 docs/pharma/generer_schemas_fr.py` (Chrome headless ; version anglaise : `generer_schemas.py`).
 
 ## Démarrage
 
