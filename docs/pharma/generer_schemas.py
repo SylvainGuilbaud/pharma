@@ -74,7 +74,7 @@ c += "<div class='zone' style='left:330px;top:112px;width:930px;height:760px'></
 c += card(30, 170, 260, 150, "Portail pharmacien", "💊", BLUE, ["Disponibilités, prix, conditions", "Commandes et réassort"], "Application Angular")
 c += card(30, 340, 260, 150, "Portail de workflow", "✅", BLUE, ["Worklist par utilisateur", "Valider / refuser, Visual Trace"], "Application Angular")
 c += card(30, 510, 260, 150, "Mobile, service client, chatbot", "📱", BLUE, ["Assistant B2B en langage naturel", "Mêmes API REST"], "Canaux digitaux")
-c += card(30, 700, 260, 150, "Swagger UI", "🧭", AMBER, ["Toutes les API de l'instance", "OpenAPI 3 · connexion basic"], "Port 4303")
+c += card(30, 700, 260, 150, "Swagger UI", "🧭", AMBER, ["Toutes les API de l'instance", "OpenAPI 3 · connexion basic"], "Port 4304")
 piliers = [
     ("Applications", "🧩", AMBER, ["API REST <span class='mono'>/pharma/api</span>", "Catalogue, tarifs, stocks", "Commandes, suggestions", "Validations, supervision"], "API"),
     ("Interopérabilité", "🔀", TEAL, ["Production pyprod (Python)", "4 canaux : portail, mobile, EDI, téléphone", "BP commande, logistique, réception", "Business Operations"], "pyprod"),
@@ -152,7 +152,7 @@ sc = [
     ("3", "Commande simple", "🛒", TEAL, "Paracétamol ×2 : commande créée sans humain, trace d'une seule session.", "Portail pharmacien · Visual Trace"),
     ("4", "Validation à 1 niveau", "👤", ROSE, "Adalimumab ×3 : 202 En validation. pharmacien.resp valide, la commande est créée.", "Portail de workflow · Visual Trace"),
     ("5", "BPL à 2 niveaux", "🧬", VIOLET, "Adalimumab ×30 : pharmacien.resp puis direction.co. Processus graphique BPL.", "Éditeur BPL · Visual Trace"),
-    ("6", "Toutes les API", "🧭", AMBER, "Swagger UI : l'ensemble des API REST de l'instance, connexion basic.", "localhost:4303"),
+    ("6", "Toutes les API", "🧭", AMBER, "Swagger UI : l'ensemble des API REST de l'instance, connexion basic.", "localhost:4304"),
 ]
 c = ""
 for i, (n, t, ic, col, d, outil) in enumerate(sc):

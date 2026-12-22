@@ -252,7 +252,7 @@ export class Question {
       this.retour.memoriser(`Pilotage › Question › ${this.derniere || plan.titre}`, {
         pilotage: { onglet: 'question', chemins: {}, modes: {}, fenetre: null, detail: null },
         question: { q: this.derniere || this.texte(), chemin: this.chemin(), mode: this.mode(), sql: this.sqlOuvert() } });
-      this.router.navigate(['/view'], { queryParams: vq(`/csp/pharma/_DeepSee.UI.Analyzer.zen?PIVOT=${res.pivot}.pivot&$NAMESPACE=PHARMA`, 'Analyzer · ' + plan.titre) });
+      this.router.navigate(['/view'], { queryParams: vq(`/csp/healthshare/pharma/_DeepSee.UI.Analyzer.zen?PIVOT=${res.pivot}.pivot&$NAMESPACE=PHARMA`, 'Analyzer · ' + plan.titre) });
     } catch (er) { this.erreur.set(String((er as Error)?.message ?? er)); }
   }
 

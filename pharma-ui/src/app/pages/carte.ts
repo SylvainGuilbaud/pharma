@@ -290,7 +290,7 @@ export class Carte implements OnInit, OnDestroy {
       const res = await firstValueFrom(this.http.post<{ pivot: string }>('/pharma/api/pivot-mdx', { cube: 'PharmaVentes', titre, mesure: `[Measures].[${m.id}]`, mesureTexte: m.label,
         lignes: { spec: `[${n.dim}].[${n.hier}].[${n.niveau}].Members`, ordre: 'BDESC' }, filtres }));
       this.lien.emit({ page: 0, taille: 25 });   // Pilotage mémorise la carte (sélection, axe) pour le retour
-      this.router.navigate(['/view'], { queryParams: vq(`/csp/pharma/_DeepSee.UI.Analyzer.zen?PIVOT=${res.pivot}.pivot&$NAMESPACE=PHARMA`, 'Analyzer · ' + titre) });
+      this.router.navigate(['/view'], { queryParams: vq(`/csp/healthshare/pharma/_DeepSee.UI.Analyzer.zen?PIVOT=${res.pivot}.pivot&$NAMESPACE=PHARMA`, 'Analyzer · ' + titre) });
     } catch (e) { this.erreur.set(String((e as Error)?.message ?? e)); }
   }
   isNum(v: unknown) { return typeof v === 'number'; }

@@ -1,23 +1,27 @@
-# Démonstration PHARMA autonome. Image communautaire (sans licence IRIS) ; ports, conteneurs, réseau et volumes distincts de ceux du dépôt « todo »
+# Démonstration PHARMA autonome. Image communautaire irishealth-community (sans licence IRIS) ; ports, conteneurs, réseau et volumes distincts de ceux du dépôt « todo »
 # (todo : 41972, 8889, 8480, 8443, 4200-4204, 43000, 49090, 43100 ; conteneurs todo-* ; volumes todo_*).
 name: pharma
 
 services:
   # Le volume nommé est créé root ; IRIS tourne en irisowner (UID 51773)
   iris-init-perms:
-    image: containers.intersystems.com/intersystems/iris-community:latest-cd
+    image: containers.intersystems.com/intersystems/irishealth-community:latest-cd
     profiles: ["init"]   # jamais lancé par un simple `up` : passer par ./up.sh
     user: root
-    entrypoint: ["sh", "-c", "mkdir -p /iris/databases && chown -R 51773:51773 /iris"]
+    entrypoint: ["sh", "-c", "chown -R 51773:51773 /iris /journal /journal2 /WIJ /databases"]
     volumes:
       - iris-data:/iris
+      - iris-journal:/journal
+      - iris-journal2:/journal2
+      - iris-wij:/WIJ
+      - iris-databases:/databases
     networks: [pharma-net]
 
   # Déploiement automatique à chaque (re)création du container :
   #   1. iris-merge.cpf (ISC_CPF_MERGE_FILE) -> bases PHARMA_DATA/PHARMA_CODE, namespace PHARMA, application /pharma/api, rôle et comptes valideurs
   #   2. --after start.sh -> scripts/bootstrap-pharma.sh (journal : /iris/bootstrap.log) : classes, DSW, données, cubes, flux pyprod, production
   iris:
-    image: containers.intersystems.com/intersystems/iris-community:latest-cd
+    image: containers.intersystems.com/intersystems/irishealth-community:latest-cd
     container_name: pharma-iris
     hostname: iris-pharma
     command: ["--after", "/merge/start.sh"]
@@ -32,7 +36,12 @@ services:
       - ./src:/src:ro
       - ./pyprod:/pyprod:ro
       - ./scripts:/scripts:ro
-      - iris-data:/iris
+      - ./notebooks:/notebooks   # JupyterLab (relayé par nginx : /jupyter/)
+      - iris-data:/iris          # instance (config, mgr, logs), venv Python, DSW
+      - iris-journal:/journal    # journal courant (CurrentDirectory)
+      - iris-journal2:/journal2  # journal alternatif (AlternateDirectory)
+      - iris-wij:/WIJ            # Write Image Journal (WIJ)
+      - iris-databases:/databases  # bases PHARMA_DATA et PHARMA_CODE
     ports:
       - "127.0.0.1:42972:1972"   # superserver
     networks: [pharma-net]
@@ -49,16 +58,8 @@ services:
       - ./webgateway/CSP.ini:/opt/webgateway/bin/CSP.ini
     networks: [pharma-net]
 
-  # Swagger UI : toutes les API REST de l'instance, dont l'API PHARMA : http://localhost:4303
-  swagger-ui:
-    build: ./swagger-ui
-    container_name: pharma-swagger-ui
-    depends_on: [webgateway]
-    ports:
-      - "127.0.0.1:4303:80"
-    networks: [pharma-net]
-
-  # Portail de workflow PHARMA (Angular) : http://localhost:4304 (comptes de démo, mot de passe IRIS4Good/)
+  # Point d'entrée unique (nginx) : portail Angular http://localhost:4304 (comptes de démo, mot de passe IRIS4Good/), Swagger UI /swagger/,
+  # et relais vers la web gateway pour l'API REST, DSW, MDX2JSON et le portail IRIS (/csp, Visual Trace).
   pharma-ui:
     build: ./pharma-ui
     container_name: pharma-ui
@@ -69,6 +70,10 @@ services:
 
 volumes:
   iris-data:
+  iris-journal:
+  iris-journal2:
+  iris-wij:
+  iris-databases:
 
 networks:
   pharma-net:

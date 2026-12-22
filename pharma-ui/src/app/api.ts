@@ -6,7 +6,7 @@ const BASE = '/pharma/api';
 /** Le Visual Trace et le Management Portal sont servis par la web gateway (port 8580), pas par le nginx de ce portail. */
 /** Les pages IRIS (Visual Trace, Message Viewer, Analyzer, DSW...) sont relayées par le nginx du portail : même origine, donc affichables dans le portail (iframe). */
 export const GATEWAY = '';
-export const SWAGGER = `${location.protocol}//${location.hostname}:4303`;
+export const SWAGGER = '/swagger/';
 
 export interface LigneCommande { produit: number; nom: string; quantite: number; }
 export interface DetailCommande { pharmacie: number; pharmacieNom: string; canal: string; motifs: string[]; lignes: LigneCommande[]; }

@@ -407,7 +407,7 @@ ClassMethod PasserCommande() As %Status
 	If tRes="" Quit ..Erreur(..#HTTP500INTERNALSERVERERROR,"Le flux n'a pas répondu")
 	Set tObj={}.%FromJSON(tRes)
 	If tObj.ok,tObj.enValidation {
-		Quit ..Reponse({"statut":"En validation","circuit":(tObj.circuit),"niveaux":(tObj.niveaux),"montantEstime":(tObj.montant),"motifs":(tObj.motifs),"session":(tObj.session),"traceUrl":("/csp/pharma/EnsPortal.VisualTrace.zen?SESSIONID="_tObj.session),"suivi":("/pharma/api/validations")},"202 Accepted")
+		Quit ..Reponse({"statut":"En validation","circuit":(tObj.circuit),"niveaux":(tObj.niveaux),"montantEstime":(tObj.montant),"motifs":(tObj.motifs),"session":(tObj.session),"traceUrl":("/csp/healthshare/pharma/EnsPortal.VisualTrace.zen?SESSIONID="_tObj.session),"suivi":("/pharma/api/validations")},"202 Accepted")
 	}
 	If 'tObj.ok Quit ..Erreur("422 Unprocessable Entity",$SELECT(tObj.%IsDefined("erreur"):tObj.erreur,1:"Aucune ligne n'a pu être servie (ruptures)"))
 	Quit ..Reponse({"commande":(tObj.commande),"lignes":(tObj.lignes),"statut":"Reçue"},..#HTTP201CREATED)
@@ -472,7 +472,7 @@ ClassMethod TacheJSON(pRS As %SQL.StatementResult) As %DynamicObject [ Private ]
 	}
 	Try { Set tObj.commande={}.%FromJSON(pRS.%Get("Detail")) } Catch { Set tObj.commande={"texte":(pRS.%Get("Detail"))} }
 	Set tSession=pRS.%Get("Session")
-	If tSession'="" Set tObj.session=tSession,tObj.traceUrl="/csp/pharma/EnsPortal.VisualTrace.zen?SESSIONID="_tSession
+	If tSession'="" Set tObj.session=tSession,tObj.traceUrl="/csp/healthshare/pharma/EnsPortal.VisualTrace.zen?SESSIONID="_tSession
 	Quit tObj
 }
 
@@ -691,7 +691,7 @@ ClassMethod DernieresCommandes() As %Status
 	Set tN=+$GET(%request.Data("limit",1),15) If (tN<1)||(tN>100) Set tN=15
 	Set tL=..Lignes("SELECT TOP "_tN_" c.ID AS id, c.DateHeure AS dateHeure, c.Pharmacie->Nom || ' (' || c.Pharmacie->Ville || ')' AS pharmacie, c.Canal AS canal, c.Statut AS statut, c.Session AS session, (SELECT SUM(l.MontantHT) FROM Pharma.LigneCommande l WHERE l.Commande = c.ID) AS montant FROM Pharma.Commande c ORDER BY c.ID DESC")
 	Set tIt=tL.%GetIterator()
-	While tIt.%GetNext(.tK,.tV) { If +tV.session { Do tV.%Set("traceUrl","/csp/pharma/EnsPortal.VisualTrace.zen?SESSIONID="_tV.session_"&$NAMESPACE=PHARMA") } }
+	While tIt.%GetNext(.tK,.tV) { If +tV.session { Do tV.%Set("traceUrl","/csp/healthshare/pharma/EnsPortal.VisualTrace.zen?SESSIONID="_tV.session_"&$NAMESPACE=PHARMA") } }
 	Quit ..Reponse(tL)
 }
 

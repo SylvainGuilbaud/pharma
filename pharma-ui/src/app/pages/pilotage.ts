@@ -269,7 +269,7 @@ export class Pilotage implements OnInit, OnDestroy {
       const res = await firstValueFrom(this.http.post<{ pivot: string }>('/pharma/api/pivot-mdx', { cube: dr.cube, titre, mesure: `[Measures].[${dr.mesures[0]}]`,
         mesures: dr.mesures.map((m, i) => ({ spec: `[Measures].[${m}]`, text: g?.colonnes[i] ?? m })), lignes: { spec: `[${ax.dim}].[${ax.hier}].[${ax.niveau}].Members` }, filtres }));
       this.memoriser();
-      this.router.navigate(['/view'], { queryParams: vq(`${GATEWAY}/csp/pharma/_DeepSee.UI.Analyzer.zen?PIVOT=${res.pivot}.pivot&$NAMESPACE=PHARMA`, 'Analyzer · ' + titre) });
+      this.router.navigate(['/view'], { queryParams: vq(`${GATEWAY}/csp/healthshare/pharma/_DeepSee.UI.Analyzer.zen?PIVOT=${res.pivot}.pivot&$NAMESPACE=PHARMA`, 'Analyzer · ' + titre) });
     } catch (e) { this.erreurs.update(m => ({ ...m, [p.id]: String((e as Error)?.message ?? e) })); }
   }
   /** Panneaux dont la liste des API REST consommées est affichée. */
@@ -359,13 +359,13 @@ export class Pilotage implements OnInit, OnDestroy {
   }
   isNum(v: unknown) { return typeof v === 'number'; }
   sessionCol(cols: string[], j: number) { return /^session/i.test(cols[j] ?? ''); }
-  trace(s: string | number) { return `${GATEWAY}/csp/pharma/EnsPortal.VisualTrace.zen?SESSIONID=${s}&$NAMESPACE=PHARMA`; }
+  trace(s: string | number) { return `${GATEWAY}/csp/healthshare/pharma/EnsPortal.VisualTrace.zen?SESSIONID=${s}&$NAMESPACE=PHARMA`; }
   private lancer(id: string, o: Observable<Grille>) {
     o.pipe(catchError(e => { this.erreurs.update(m => ({ ...m, [id]: String(e?.message ?? e) })); return of(null); }))
       .subscribe(g => { if (g) { this.donnees.update(m => ({ ...m, [id]: g })); this.erreurs.update(m => { const { [id]: _, ...r } = m; return r; }); } });
   }
 
-  analyzer(pivot: string) { return `${GATEWAY}/csp/pharma/_DeepSee.UI.Analyzer.zen?PIVOT=Pharma/Pivots/${pivot}.pivot&$NAMESPACE=PHARMA`; }
+  analyzer(pivot: string) { return `${GATEWAY}/csp/healthshare/pharma/_DeepSee.UI.Analyzer.zen?PIVOT=Pharma/Pivots/${pivot}.pivot&$NAMESPACE=PHARMA`; }
   nb(v: number | undefined) { return (v ?? 0).toLocaleString(LOCALE, { maximumFractionDigits: 2 }); }
   kpi(k: Kpi) { const v = this.donnees()[k.id]?.lignes[0]?.valeurs[k.col]; return v === undefined ? '…' : v.toLocaleString(LOCALE, { minimumFractionDigits: k.dec ?? 0, maximumFractionDigits: k.dec ?? 0 }) + (k.unite ?? ''); }
   indices(p: Panneau) { const g = this.donnees()[p.id]; return (this.chemin(p).length ? undefined : p.cols) ?? g?.colonnes.map((_, i) => i) ?? []; }

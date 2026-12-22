@@ -31,7 +31,8 @@
 
     // Identifiants IRIS : demandés par un formulaire, gardés dans sessionStorage et envoyés explicitement (en-tête Basic) à CHAQUE requête.
     // Le navigateur ne rejoue pas seul les identifiants d'un chemin (/api/) vers un autre (/pharma/api/) pour les appels fetch.
-    const entete = () => { const a = sessionStorage.getItem('iris-auth'); return a ? { Authorization: 'Basic ' + a } : {}; };
+    const entete = () => { const a = sessionStorage.getItem('iris-auth'); return a ? { Authorization: 'Basic ' + a, 'X-Iris-Authorization': 'Basic ' + a } : {}; };
+    // X-Iris-Authorization : le nginx du portail le préfère au cookie de connexion du portail (sinon l'utilisateur du portail écraserait le compte saisi ici)
 
     function demanderIdentifiants(message) {
       document.getElementById('echec').textContent = message || '';

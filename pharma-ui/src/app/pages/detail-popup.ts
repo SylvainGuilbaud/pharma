@@ -117,7 +117,7 @@ export class DetailPopup implements OnInit {
   isNum(v: unknown) { return typeof v === 'number'; }
   nb(v: number) { return v.toLocaleString(LOCALE, { maximumFractionDigits: 2 }); }
   session(j: number) { return /^session/i.test(this.donnees()?.colonnes[j] ?? ''); }
-  trace(s: string | number) { return `${GATEWAY}/csp/pharma/EnsPortal.VisualTrace.zen?SESSIONID=${s}&$NAMESPACE=PHARMA`; }
-  messages() { return `${GATEWAY}/csp/pharma/EnsPortal.MessageViewer.zen?$NAMESPACE=PHARMA`; }
+  trace(s: string | number) { return `${GATEWAY}/csp/healthshare/pharma/EnsPortal.VisualTrace.zen?SESSIONID=${s}&$NAMESPACE=PHARMA`; }
+  messages() { return `${GATEWAY}/csp/healthshare/pharma/EnsPortal.MessageViewer.zen?$NAMESPACE=PHARMA`; }
   @HostListener('document:keydown.escape') echap() { this.fermer.emit(); }
 }
