@@ -1,0 +1,74 @@
+# Démonstration PHARMA autonome. Image communautaire (sans licence IRIS) ; ports, conteneurs, réseau et volumes distincts de ceux du dépôt « todo »
+# (todo : 41972, 8889, 8480, 8443, 4200-4204, 43000, 49090, 43100 ; conteneurs todo-* ; volumes todo_*).
+name: pharma
+
+services:
+  # Le volume nommé est créé root ; IRIS tourne en irisowner (UID 51773)
+  iris-init-perms:
+    image: containers.intersystems.com/intersystems/iris-community:latest-cd
+    profiles: ["init"]   # jamais lancé par un simple `up` : passer par ./up.sh
+    user: root
+    entrypoint: ["sh", "-c", "mkdir -p /iris/databases && chown -R 51773:51773 /iris"]
+    volumes:
+      - iris-data:/iris
+    networks: [pharma-net]
+
+  # Déploiement automatique à chaque (re)création du container :
+  #   1. iris-merge.cpf (ISC_CPF_MERGE_FILE) -> bases PHARMA_DATA/PHARMA_CODE, namespace PHARMA, application /pharma/api, rôle et comptes valideurs
+  #   2. --after start.sh -> scripts/bootstrap-pharma.sh (journal : /iris/bootstrap.log) : classes, DSW, données, cubes, flux pyprod, production
+  iris:
+    image: containers.intersystems.com/intersystems/iris-community:latest-cd
+    container_name: pharma-iris
+    hostname: iris-pharma
+    command: ["--after", "/merge/start.sh"]
+    environment:
+      - TZ=Europe/Paris
+      - ISC_CPF_MERGE_FILE=/merge/iris-merge.cpf
+      - PYTHONPATH=/iris/python:/usr/irissys/mgr/python   # /iris/python (volume) : intersystems_pyprod persistant
+      - ISC_DATA_DIRECTORY=/iris/data
+    volumes:
+      - ./iris-merge.cpf:/merge/iris-merge.cpf:ro
+      - ./scripts/start.sh:/merge/start.sh:ro
+      - ./src:/src:ro
+      - ./pyprod:/pyprod:ro
+      - ./scripts:/scripts:ro
+      - iris-data:/iris
+    ports:
+      - "127.0.0.1:42972:1972"   # superserver
+    networks: [pharma-net]
+
+  webgateway:
+    image: containers.intersystems.com/intersystems/webgateway-nginx:latest-cd
+    container_name: pharma-webgateway
+    depends_on: [iris]
+    ports:
+      - "8580:80"      # HTTP : portail IRIS, Visual Trace, DSW, API REST
+    volumes:
+      - ./webgateway/nginx.conf:/opt/nginx/conf/nginx.conf:ro
+      - ./webgateway/iris-locations.conf:/opt/nginx/conf/iris-locations.conf:ro
+      - ./webgateway/CSP.ini:/opt/webgateway/bin/CSP.ini
+    networks: [pharma-net]
+
+  # Swagger UI : toutes les API REST de l'instance, dont l'API PHARMA : http://localhost:4303
+  swagger-ui:
+    build: ./swagger-ui
+    container_name: pharma-swagger-ui
+    depends_on: [webgateway]
+    ports:
+      - "127.0.0.1:4303:80"
+    networks: [pharma-net]
+
+  # Portail de workflow PHARMA (Angular) : http://localhost:4304 (comptes de démo, mot de passe IRIS4Good/)
+  pharma-ui:
+    build: ./pharma-ui
+    container_name: pharma-ui
+    depends_on: [webgateway]
+    ports:
+      - "127.0.0.1:4304:80"
+    networks: [pharma-net]
+
+volumes:
+  iris-data:
+
+networks:
+  pharma-net:
