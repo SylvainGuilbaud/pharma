@@ -59,7 +59,8 @@ import { T, actionLabel } from '../i18n';
     .split { display: grid; grid-template-columns: minmax(18rem, 1fr) 2fr; gap: 1rem; align-items: start; }
     .row { padding: .6rem; border-radius: 8px; cursor: pointer; } .row:hover { background: #f2f5fa; } .row.sel { background: #e5edff; }
     .acts { display: flex; gap: .6rem; margin-top: .8rem; } textarea { width: 100%; margin-top: .8rem; box-sizing: border-box; }
-    .ok-msg { color: #0f7d74; font-weight: 600; }`,
+    .ok-msg { color: #0f7d74; font-weight: 600; }
+    @media (max-width: 800px) { .split { grid-template-columns: 1fr; } .tabs { flex-wrap: wrap; } .acts { flex-wrap: wrap; } }`,
 })
 export class Worklist implements OnInit, OnDestroy {
   /** Les horodatages des tâches workflow sont en UTC ; on les affiche en heure locale (comme les traces). */

@@ -8,6 +8,7 @@ import { geoConicConformal, geoPath } from 'd3-geo';
 import type { Feature, FeatureCollection } from 'geojson';
 import { Retour } from '../retour';
 import { DetailPopup } from './detail-popup';
+import { CarteFlux } from './carte-flux';
 import { DeepSee, Detail, Grille, Membre, Niveau } from '../deepsee';
 import { L, LOCALE } from '../i18n';
 
@@ -36,8 +37,13 @@ const mix = (a: number[], b: number[], t: number) => a.map((x, i) => Math.round(
 /** Carte de France des ventes par département et par agence : choroplèthe alimentée par des requêtes MDX sur le cube PharmaVentes (API REST DeepSee). */
 @Component({
   selector: 'app-carte',
-  imports: [NgTemplateOutlet, DetailPopup],
+  imports: [NgTemplateOutlet, DetailPopup, CarteFlux],
   template: `
+    <div class="bar vues">
+      <button [class.sec]="vue() !== 'ventes'" (click)="vue.set('ventes')">{{ L('Ventes par département', 'Sales by département') }}</button>
+      <button [class.sec]="vue() !== 'flux'" (click)="vue.set('flux')">{{ L('Flux (cartes IGN)', 'Flows (IGN maps)') }}</button>
+    </div>
+    @if (vue() === 'flux') { <app-carte-flux /> } @else {
     <div class="bar">
       @for (m of mesures; track m.id) { <button [class.sec]="mesure() !== m.id" (click)="mesure.set(m.id)">{{ m.label }}</button> }
       <span class="annees"><span class="src">{{ L('Années', 'Years') }}</span>
@@ -97,14 +103,15 @@ const mix = (a: number[], b: number[], t: number) => a.map((x, i) => Math.round(
       <table><tbody>@for (r of pharmacies(); track r.libelle) { <tr [class.dep]="axe()?.niveau === 'Departement'" (click)="axe()?.niveau === 'Departement' && choisirParNom(r.cle, r.libelle)"><td>{{ r.libelle }}</td><td class="n">{{ fmt(r.v) }}</td></tr> }
         @empty { <tr><td class="src">…</td></tr> }</tbody></table>
     </ng-template>
-    @if (detail(); as d) { <app-detail-popup [titre]="d.titre" source="PharmaVentes" [donnees]="d.donnees" [erreur]="d.erreur" [pageInitiale]="pageDetail().page" [tailleInitiale]="pageDetail().taille" (fermer)="detail.set(null)" (lien)="lien.emit($event)" /> }`,
+    @if (detail(); as d) { <app-detail-popup [titre]="d.titre" source="PharmaVentes" [donnees]="d.donnees" [erreur]="d.erreur" [pageInitiale]="pageDetail().page" [tailleInitiale]="pageDetail().taille" (fermer)="detail.set(null)" (lien)="lien.emit($event)" /> }    }
+`,
   styles: `
     .annees { display: inline-flex; align-items: center; gap: .3rem; margin: 0 .6rem; } .mdx pre { background: #f6f8fc; padding: .5rem; border-radius: 8px; white-space: pre-wrap; font-size: .8rem; margin: .2rem 0 .6rem; }
     .dep { cursor: pointer; } tr.dep:hover td { background: #f3f7ff; } path.dep:hover { opacity: .8; }
     .fil { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-bottom: .6rem; font-size: .85rem; } .fil a { cursor: pointer; color: var(--blue); font-weight: 600; } button.mini { padding: .15rem .6rem; font-size: .8rem; }
     .fond { position: fixed; inset: 0; background: #0b254566; z-index: 50; display: grid; place-items: center; padding: 1.5rem; }
     .modale { width: min(1200px, 100%); max-height: 90vh; display: flex; flex-direction: column; } .sc { overflow: auto; } .modale th { position: sticky; top: 0; background: #fff; white-space: nowrap; } .modale td { white-space: nowrap; }
-    .bar { display: flex; gap: .5rem; align-items: center; margin-bottom: 1rem; } .src { color: #8793a6; font-size: .75rem; font-weight: 600; }
+    .bar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-bottom: 1rem; } .src { color: #8793a6; font-size: .75rem; font-weight: 600; }
     .cols { display: grid; grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr); gap: 1rem; } @media (max-width: 1000px) { .cols { grid-template-columns: 1fr; } }
     svg { width: 100%; max-height: 42rem; } .zoom { transition: transform .6s ease; transform-origin: 0 0; } path.dep { transition: opacity .4s; } .ag { font-size: 13px; font-weight: 700; fill: #0b2545; paint-order: stroke; stroke: #fff; stroke-width: 3px; }
     .leg { display: flex; align-items: center; gap: .6rem; font-size: .8rem; color: #5b6b82; } .leg i.ag2 { background: linear-gradient(90deg, rgb(254, 224, 130), rgb(190, 30, 20)); } .leg i { flex: 1; max-width: 16rem; height: .6rem; border-radius: 4px; background: linear-gradient(90deg, #e8f0fe, #1d4ed8); }
@@ -136,6 +143,8 @@ export class Carte implements OnInit, OnDestroy {
   });
   protected readonly L = L; protected readonly W = W; protected readonly H = H; protected readonly mesures = MESURES;
   mesure = signal<Mesure>('CA');
+  /** Vue affichée : carte des ventes par département (d'origine) ou flux des commandes sur les cartes de la Géoplateforme. */
+  vue = signal<'ventes' | 'flux'>('ventes');
   erreur = signal('');
   private readonly geo = signal<FeatureCollection | null>(null);
   private readonly depts = signal<Grille | null>(null);
@@ -149,13 +158,13 @@ export class Carte implements OnInit, OnDestroy {
   libelleContexte() { return this.dept()?.nom ?? this.region()?.nom ?? ''; }
   /** État de la carte à mémoriser : mesure, région / département, axe de détail et pop-up ouvert (avec sa page). */
   etat(pop?: { page: number; taille: number }) {
-    return { annees: this.choixAnnees(), mesure: this.mesure(), region: this.region(), dept: this.dept(), axe: this.axeChoisi(), detail: this.detail() ? { ...pop } : null };
+    return { vue: this.vue(), annees: this.choixAnnees(), mesure: this.mesure(), region: this.region(), dept: this.dept(), axe: this.axeChoisi(), detail: this.detail() ? { ...pop } : null };
   }
 
   ngOnInit() {
-    const e = this.retour.consommer<{ annees?: string[]; mesure: Mesure; region: { nom: string } | null; dept: { code: string; nom: string } | null; axe: string; detail: { page?: number; taille?: number } | null }>('carte');
+    const e = this.retour.consommer<{ vue?: 'ventes' | 'flux'; annees?: string[]; mesure: Mesure; region: { nom: string } | null; dept: { code: string; nom: string } | null; axe: string; detail: { page?: number; taille?: number } | null }>('carte');
     if (e) {
-      this.choixAnnees.set(e.annees ?? []); this.mesure.set(e.mesure); this.region.set(e.region); this.dept.set(e.dept); this.axeChoisi.set(e.axe ?? '');
+      this.vue.set(e.vue ?? 'ventes'); this.choixAnnees.set(e.annees ?? []); this.mesure.set(e.mesure); this.region.set(e.region); this.dept.set(e.dept); this.axeChoisi.set(e.axe ?? '');
       if (e.detail) { this.voirSelection(); this.pageDetail.set({ page: e.detail.page ?? 0, taille: e.detail.taille ?? 25 }); }
     }
     this.http.get<FeatureCollection>('geo/departements.geojson').subscribe(g => this.geo.set(g));

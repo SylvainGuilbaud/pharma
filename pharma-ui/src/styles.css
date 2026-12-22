@@ -16,3 +16,17 @@ h1 { font-size: 1.6rem; color: #0b2545; letter-spacing: -.01em; } h2 { font-size
 select, input, textarea { background: #fff; } a { color: var(--blue); }
 button.sw { padding: 3px; }
 .panel { border: 1px solid #e6ebf3; }
+
+/* ---- Responsive : smartphone (≤ 800 px) ---- */
+img, svg, canvas, video { max-width: 100%; }
+@media (max-width: 800px) {
+  h1 { font-size: 1.35rem; } h2 { font-size: 1.1rem; }
+  .panel { padding: .8rem .85rem; }
+  /* cibles tactiles confortables ; 16 px dans les champs : iOS ne zoome pas la page à la saisie */
+  button { min-height: 2.5rem; padding: .5rem .9rem; } button.mini { min-height: 2.1rem; }
+  input, select, textarea { font-size: 16px; min-height: 2.5rem; box-sizing: border-box; max-width: 100%; }
+  /* tableaux larges : défilement horizontal dans leur cadre plutôt qu'un écran qui dézoome */
+  table { display: block; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  th, td { padding: .4rem .45rem; }
+  pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+}

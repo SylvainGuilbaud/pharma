@@ -11,9 +11,11 @@ import { L, LANG, T, setLang } from './i18n';
   imports: [RouterOutlet, RouterLink, RouterLinkActive],
   template: `
     @if (auth.user(); as u) {
-      <aside>
+      <header class="top"><button class="burger" (click)="menu.set(!menu())" [attr.aria-expanded]="menu()" [attr.aria-label]="L('Menu', 'Menu')">☰</button><span class="tlogo">💊 <b>PHARMA</b></span></header>
+      <div class="voile" [class.on]="menu()" (click)="menu.set(false)"></div>
+      <aside [class.ouvert]="menu()">
         <div class="logo"><span>💊</span><div><b>PHARMA</b><small>InterSystems IRIS</small></div></div>
-        <nav>
+        <nav (click)="menu.set(false)">
           <a routerLink="/dashboard" routerLinkActive="on"><i>📊</i>{{ L('Tableaux de bord', 'Dashboards') }}</a>
           <a routerLink="/pilotage" routerLinkActive="on"><i>🧭</i>{{ L('Pilotage', 'Steering') }}</a>
           <a routerLink="/scenarios" routerLinkActive="on"><i>🎬</i>{{ L('Scénarios de démo', 'Demo scenarios') }}</a>
@@ -53,10 +55,24 @@ import { L, LANG, T, setLang } from './i18n';
     .sw { width: 46px; height: 26px; border-radius: 20px; background: #6b7a90; padding: 3px; position: relative; transition: .2s; } .sw span { display: block; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: .2s; }
     .sw.on { background: #36b37e; } .sw.on span { transform: translateX(20px); }
     .foot { margin-top: auto; display: grid; gap: .6rem; font-size: .8rem; } .foot select { width: 100%; } .row2 { display: flex; gap: .5rem; } .row2 select { width: 4.5rem; } .row2 button { flex: 1; }
-    main { flex: 1; padding: 1.6rem 2rem; min-width: 0; } main.full { padding: 2rem; max-width: 1100px; margin: 0 auto; }`,
+    main { flex: 1; padding: 1.6rem 2rem; min-width: 0; } main.full { padding: 2rem; max-width: 1100px; margin: 0 auto; }
+    header.top, .voile { display: none; }
+    /* Smartphone / petite tablette : la navigation devient un tiroir ouvert par le bouton ☰ */
+    @media (max-width: 800px) {
+      :host { display: block; }
+      header.top { display: flex; align-items: center; gap: .8rem; position: sticky; top: 0; z-index: 30; background: #0b2545; color: #fff; padding: .4rem .8rem; padding-top: max(.4rem, env(safe-area-inset-top)); }
+      .burger { background: #ffffff1f; font-size: 1.3rem; line-height: 1; padding: .4rem .7rem; min-height: 2.6rem; } .tlogo { letter-spacing: .08em; font-size: 1.05rem; }
+      aside { position: fixed; z-index: 40; left: 0; top: 0; bottom: 0; height: auto; width: min(290px, 86vw); overflow-y: auto; transform: translateX(-102%); transition: transform .25s ease; box-shadow: 0 0 30px #0007; }
+      aside.ouvert { transform: none; }
+      .voile.on { display: block; position: fixed; inset: 0; z-index: 35; background: #0b254599; }
+      nav a { padding: .8rem; }
+      main { padding: .9rem .75rem 2rem; } main.full { padding: 1rem .75rem; }
+    }`,
 })
 export class App implements OnInit, OnDestroy {
   protected readonly auth = inject(AuthService);
+  /** Tiroir de navigation ouvert (petits écrans). */
+  protected readonly menu = signal(false);
   private readonly router = inject(Router);
   private readonly api = inject(Api);
   private readonly retour = inject(Retour);   // instancié dès le départ : mémorise l'écran d'origine à chaque ouverture d'une page IRIS

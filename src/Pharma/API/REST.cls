@@ -125,7 +125,7 @@ XData Spec [ MimeType = application/json ]
       "parameters": [ { "name": "cube", "in": "query", "schema": { "type": "string", "enum": ["ventes","stocks"] } }, { "name": "filtres", "in": "query", "schema": { "type": "string" } }, { "name": "max", "in": "query", "schema": { "type": "integer", "default": 100 } } ],
       "responses": { "200": { "description": "Colonnes et lignes du listing" } } } },
     "/dernieres-commandes": { "get": { "tags": ["Commandes"], "summary": "Dernières commandes passées, avec le lien vers la trace visuelle de leur création",
-      "parameters": [ { "name": "limit", "in": "query", "schema": { "type": "integer", "default": 15 } } ], "responses": { "200": { "description": "Liste" } } } },
+      "parameters": [ { "name": "limit", "in": "query", "schema": { "type": "integer", "default": 15, "maximum": 500 } } ], "responses": { "200": { "description": "Liste (id, dateHeure, pharmacie, canal, statut, departement, agence, session, montant)" } } } },
     "/simulation": {
       "get": { "tags": ["Supervision"], "summary": "Etat du simulateur de messages aléatoires", "responses": { "200": { "description": "Etat" } } },
       "post": { "tags": ["Supervision"], "summary": "Active ou arrête la génération des messages simulés (max 1 message / 5 s, 1 workflow / 15 min)",
@@ -685,11 +685,11 @@ ClassMethod ExplorerListing() As %Status
 	Quit ..Reponse({"colonnes":(tCols),"lignes":(tLignes),"total":(tTot),"max":(tMax)})
 }
 
-/// GET /dernieres-commandes?limit=15 : les dernières commandes (tous canaux) et le lien vers la Visual Trace de la session qui les a créées.
+/// GET /dernieres-commandes?limit=15 (max 500) : les dernières commandes (tous canaux), le département de la pharmacie, le code de l'agence qui les prépare et le lien vers la Visual Trace de la session qui les a créées.
 ClassMethod DernieresCommandes() As %Status
 {
-	Set tN=+$GET(%request.Data("limit",1),15) If (tN<1)||(tN>100) Set tN=15
-	Set tL=..Lignes("SELECT TOP "_tN_" c.ID AS id, c.DateHeure AS dateHeure, c.Pharmacie->Nom || ' (' || c.Pharmacie->Ville || ')' AS pharmacie, c.Canal AS canal, c.Statut AS statut, c.Session AS session, (SELECT SUM(l.MontantHT) FROM Pharma.LigneCommande l WHERE l.Commande = c.ID) AS montant FROM Pharma.Commande c ORDER BY c.ID DESC")
+	Set tN=+$GET(%request.Data("limit",1),15) If (tN<1)||(tN>500) Set tN=15
+	Set tL=..Lignes("SELECT TOP "_tN_" c.ID AS id, c.DateHeure AS dateHeure, c.Pharmacie->Nom || ' (' || c.Pharmacie->Ville || ')' AS pharmacie, c.Canal AS canal, c.Statut AS statut, c.Pharmacie->Departement AS departement, c.Entrepot->Code AS agence, c.Session AS session, (SELECT SUM(l.MontantHT) FROM Pharma.LigneCommande l WHERE l.Commande = c.ID) AS montant FROM Pharma.Commande c ORDER BY c.ID DESC")
 	Set tIt=tL.%GetIterator()
 	While tIt.%GetNext(.tK,.tV) { If +tV.session { Do tV.%Set("traceUrl","/csp/healthshare/pharma/EnsPortal.VisualTrace.zen?SESSIONID="_tV.session_"&$NAMESPACE=PHARMA") } }
 	Quit ..Reponse(tL)

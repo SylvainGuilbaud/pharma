@@ -31,7 +31,7 @@ export interface Membre { libelle: string; cle: string; valeurs: number[]; }
 export interface Exploration { colonnes: string[]; lignes: Membre[]; }
 export interface FiltreMdx { dim: string; hier: string; niveau: string; cle: string; }
 export interface ListingSource { colonnes: string[]; lignes: (string | number)[][]; total: number | ''; max: number; }
-export interface DerniereCommande { id: number; dateHeure: string; pharmacie: string; canal: string; statut: string; montant: number; session: number | ''; traceUrl?: string; }
+export interface DerniereCommande { id: number; dateHeure: string; pharmacie: string; canal: string; statut: string; departement?: string | number; agence?: string; montant: number; session: number | ''; traceUrl?: string; }
 
 @Injectable({ providedIn: 'root' })
 export class Api {

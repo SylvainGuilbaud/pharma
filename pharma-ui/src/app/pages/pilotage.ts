@@ -159,16 +159,16 @@ const ONGLETS: Record<Onglet, { titre: string; kpis: Kpi[]; panneaux: Panneau[] 
   styles: `
     .api { background: #f6f8fc; border-radius: 8px; padding: .5rem .7rem; margin-bottom: .6rem; font-size: .8rem; } .api pre { margin: .2rem 0 .5rem; white-space: pre-wrap; word-break: break-word; } .api b { color: #1d4ed8; }
     .fenetre { background: #eaf1ff; border-radius: 10px; padding: .5rem .9rem; margin: 0 0 1rem; display: flex; gap: .7rem; align-items: center; flex-wrap: wrap; }
-    .tabs { display: flex; gap: .5rem; margin: .8rem 0; }
+    .tabs { display: flex; flex-wrap: wrap; gap: .5rem; margin: .8rem 0; }
     .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 1rem; margin-bottom: 1rem; }
     .kpi { background: #fff; border-radius: 14px; padding: 1rem 1.2rem; box-shadow: 0 2px 10px #0b254514; border-left: 5px solid var(--blue); display: grid; gap: .2rem; }
     .kpi span { color: #5b6b82; font-size: .8rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; } .kpi b { font-size: 1.7rem; color: #0b2545; font-variant-numeric: tabular-nums; }
     .src { color: #8793a6; font-size: .72rem; font-weight: 600; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(24rem, 1fr)); gap: 1rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(24rem, 100%), 1fr)); gap: 1rem; }
     .panel.plein { position: fixed; inset: 1rem; z-index: 90; grid-column: auto; overflow: auto; box-shadow: 0 10px 40px #0b254599; display: flex; flex-direction: column; margin: 0; }
     .panel.plein .chart { height: auto; flex: 1; min-height: 20rem; } .panel.plein .scroll { max-height: none; flex: 1; }
     .panel.large { grid-column: span 2; } @media (max-width: 1100px) { .panel.large { grid-column: span 1; } }
-    header { display: flex; align-items: baseline; gap: .6rem; } header h3 { margin: 0 0 .6rem; flex: 1; } header a { text-decoration: none; font-weight: 700; }
+    header { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem .6rem; } header h3 { margin: 0 0 .6rem; flex: 1 1 10rem; min-width: 0; } header a { text-decoration: none; font-weight: 700; }
     .fil { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin: -.2rem 0 .5rem; font-size: .85rem; } .fil a { cursor: pointer; color: var(--blue); font-weight: 600; } .fil a.cur { color: #0b2545; cursor: default; }
     button.mini { padding: .15rem .6rem; font-size: .8rem; } tr.drillable { cursor: pointer; } tr.drillable:hover td { background: #f3f7ff; }
     .fond { position: fixed; inset: 0; background: #0b254566; z-index: 50; display: grid; place-items: center; padding: 1.5rem; }

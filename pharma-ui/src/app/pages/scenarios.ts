@@ -64,7 +64,7 @@ interface Lien { label: string; url: string; }
       @if (e.trace) { <div class="line"><a [routerLink]="['/view']" [queryParams]="vq(e.trace, 'Visual Trace')">🔍 {{ L('Ouvrir le Visual Trace', 'Open the Visual Trace') }}</a></div> }
     </ng-template>`,
   styles: `
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(26rem, 1fr)); gap: 1rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(26rem, 100%), 1fr)); gap: 1rem; }
     .wl { margin-top: 1.2rem; } section { position: relative; } .n { position: absolute; right: 1rem; top: .4rem; font-size: 3.2rem; font-weight: 800; color: #e5edff; }
     .acts { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; margin: .6rem 0; }
     a.btn { background: var(--blue); color: #fff; padding: .5rem 1rem; border-radius: 8px; text-decoration: none; font-weight: 600; }
