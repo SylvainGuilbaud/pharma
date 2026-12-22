@@ -1,0 +1,1 @@
+ssh -i ../intersystems-iris-health-training/iris/key/IRIS-Health-TRAINING.pem -L 4304:127.0.0.1:4304 -L 8580:127.0.0.1:8580 ubuntu@ec2-63-177-72-122.eu-central-1.compute.amazonaws.com

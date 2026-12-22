@@ -1,0 +1,8 @@
+# Surcharge pour EC2 : seul le portail nginx (4304) est public ; web gateway (8580) et superserver restent sur 127.0.0.1
+services:
+  webgateway:
+    ports: !override
+      - "127.0.0.1:8580:80"
+  pharma-ui:
+    ports: !override
+      - "4304:80"
