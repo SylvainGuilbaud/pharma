@@ -8,6 +8,8 @@ import { vq } from './view';
 /** Colonnes métier d'abord (quantités, montants, produit, tiers, date, statut), puis les identifiants et le contexte, selon le cube. */
 const METIER: Record<string, string[]> = {
   PharmaStocks: ['Session trace', 'Quantité', 'Qté entrée', 'Qté sortie', 'Valeur €', 'Type', 'Produit', 'Agence', 'Date et heure', 'Lot', 'Péremption', 'N° mouvement'],
+  PharmaControles: ['Session trace', 'Décision', 'Motif', 'Montant €', 'Pharmacie', 'Groupement', 'Application', 'Reste budget €', 'Canal', 'Date et heure', 'Code motif', 'N° contrôle'],
+  PharmaFonds: ['Pharmacie', 'Groupement', 'Budget €', 'Engagé €', 'Reste €', 'Compte', 'Plafond commande €', 'Ville', 'Année', 'N° budget'],
   PharmaVentes: ['Session trace', 'Boîtes', 'CA HT', 'Prix unitaire', 'Remise %', 'Produit', 'Pharmacie', 'Date et heure', 'Statut', 'Canal', 'N° commande', 'Agence'],
 };
 

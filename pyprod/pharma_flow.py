@@ -152,6 +152,20 @@ def sync_call(host, target, request):
     return result, None
 
 
+def controler_fonds(host, cible, pharmacie, canal, montant):
+    """Soumet la commande au processus BPL de contrôle de fonds (Pharma.BPL.ControleFonds : applications financières simulées, budget global annuel).
+    Renvoie (acceptée, détail) ; le détail porte motif, motifLibelle, etape et reste (reste du budget annuel). Une commande rejetée n'est PAS enregistrée.
+    Si le contrôle lui-même échoue (erreur technique), la commande est rejetée : on n'engage jamais de fonds sans contrôle."""
+    req = _iris().cls("Pharma.Fin.Req")._New()
+    req.Pharmacie = int(pharmacie)
+    req.Canal = canal
+    req.Montant = round(float(montant or 0), 2)
+    status, rep = sync_call(host, cible, req)
+    if not is_ok(status) or rep is None:
+        return False, {"motif": "FINANCE_INDISPO", "motifLibelle": "Contrôle de fonds indisponible", "etape": "Processus de contrôle", "reste": 0.0}
+    return str(rep.Code) == "OK", {"motif": str(rep.Motif or ""), "motifLibelle": str(rep.MotifLibelle or ""), "etape": str(rep.Etape or ""), "reste": float(rep.Reste or 0)}
+
+
 def pharmacie_au_hasard():
     """Pharmacie tirée avec une probabilité proportionnelle à son poids (volume d'achat relatif)."""
     now = time.monotonic()

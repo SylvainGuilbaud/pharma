@@ -21,7 +21,7 @@ export interface Supervision {
   production: string; etat: string; charge: number; commandes: number; statutsAvances: number; receptions: number; parStatut: { statut: string; n: number }[];
 }
 export interface ReponseCommande {
-  commande?: number; lignes?: number; statut?: string; circuit?: string; niveaux?: number; montantEstime?: number; motifs?: string[]; session?: string; traceUrl?: string; erreur?: string;
+  commande?: number; lignes?: number; statut?: string; circuit?: string; niveaux?: number; montantEstime?: number; motifs?: string[]; session?: string; traceUrl?: string; erreur?: string; motif?: string; application?: string; resteBudget?: number;
 }
 
 export interface Analytique { colonnes: string[]; lignes: { libelle: string; valeurs: number[] }[]; }

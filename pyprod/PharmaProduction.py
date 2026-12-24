@@ -6,7 +6,8 @@ les noms viennent de pyprod/pharma_names.py. Une production par namespace : PHAR
 Pour changer un réglage : modifier ``PharmaConfig``, puis ``scripts/pharma-load.sh``. À chaud : ``scripts/pharma-sim.sh`` (charge, pause, reprise).
 """
 from pharma_names import (CANAUX, BS_CANAL, BP_COMMANDE, BO_COMMANDE, BS_LOGISTIQUE, BP_LOGISTIQUE, BO_LOGISTIQUE,
-                          BS_RECEPTION, BP_RECEPTION, BO_RECEPTION, BS_API, BS_WORKFLOW_SIM, BP_VALIDATION, WORKFLOW_VALIDATION, BP_VALIDATION_BPL, WORKFLOW_DIRECTION)
+                          BS_RECEPTION, BP_RECEPTION, BO_RECEPTION, BS_API, BS_WORKFLOW_SIM, BP_VALIDATION, WORKFLOW_VALIDATION, BP_VALIDATION_BPL, WORKFLOW_DIRECTION,
+                          BP_CONTROLE_FONDS, BO_FIN_COMPTES, BO_FIN_BUDGET, BO_FIN_TRESORERIE, BO_FIN_JOURNAL)
 
 from intersystems_pyprod import (
     OperationItem,
@@ -38,7 +39,7 @@ class PharmaConfig:
     def services(cls):
         return [
             ServiceItem(BS_CANAL[canal], "PharmaFlux.CommandeBS",
-                        host_settings={"TargetConfigNames": BP_COMMANDE},
+                        host_settings={"TargetConfigNames": f"{BP_COMMANDE},{BP_CONTROLE_FONDS}"},
                         adapter_settings={"CallInterval": cls.COMMANDES_INTERVALLE_SECONDS, "canal": canal, "cmd_per_min": cls.COMMANDES_PAR_MINUTE[canal]},
                         comment=f"Commandes des pharmacies reçues par le canal {canal} -> Pharma.Commande")
             for canal in CANAUX
@@ -50,11 +51,11 @@ class PharmaConfig:
                         adapter_settings={"CallInterval": cls.RECEPTION_INTERVALLE_SECONDS, "max_par_passage": cls.RECEPTION_MAX_PAR_PASSAGE},
                         comment="Réceptions des laboratoires pour les références sous leur seuil de réapprovisionnement"),
             ServiceItem(BS_WORKFLOW_SIM, BS_WORKFLOW_SIM,
-                        host_settings={"TargetConfigNames": f"{BP_COMMANDE},{BP_VALIDATION},{BP_VALIDATION_BPL}"},
+                        host_settings={"TargetConfigNames": f"{BP_COMMANDE},{BP_VALIDATION},{BP_VALIDATION_BPL},{BP_CONTROLE_FONDS}"},
                         adapter_settings={"CallInterval": cls.WORKFLOW_SIM_INTERVALLE_SECONDS},
                         comment="Simulateur de workflow : au plus une commande complexe (validation humaine) par quart d'heure"),
             # sans adaptateur : appelé par l'API REST (Pharma.API.REST) ; pool 0 = exécuté dans le process de l'appelant
-            ServiceItem(BS_API, BS_API, host_settings={"TargetConfigNames": f"{BP_COMMANDE},{BP_VALIDATION},{BP_VALIDATION_BPL}"}, pool_size=0,
+            ServiceItem(BS_API, BS_API, host_settings={"TargetConfigNames": f"{BP_COMMANDE},{BP_VALIDATION},{BP_VALIDATION_BPL},{BP_CONTROLE_FONDS}"}, pool_size=0,
                         comment="Point d'entrée des API des portails : une commande passée par le portail ou le mobile suit le même flux que les autres canaux"),
         ]
 
@@ -68,6 +69,9 @@ class PharmaConfig:
             # Processus BPL (classe ObjectScript src/Pharma/BPL, dessiné dans le Business Process Designer) : même production, mêmes messages, deux niveaux de validation
             ProcessItem(BP_VALIDATION_BPL, BP_VALIDATION_BPL, pool_size=1,
                         comment="Commandes sensibles (BPL graphique) : pharmacien responsable, puis direction commerciale au-delà de 10 000 € HT, puis enregistrement par CommandeBP"),
+            # Contrôle de fonds (BPL graphique) : appelé par les services de commande avant tout enregistrement ; interroge les opérations « Fin … » (applications financières simulées)
+            ProcessItem(BP_CONTROLE_FONDS, BP_CONTROLE_FONDS, pool_size=2,
+                        comment="Contrôle de fonds (BPL graphique) : comptes clients, budget global annuel, trésorerie, engagement puis journal ; rejets motivés"),
             ProcessItem(BP_LOGISTIQUE, BP_LOGISTIQUE, host_settings={"store_target": BO_LOGISTIQUE, "TargetConfigNames": BO_LOGISTIQUE}, pool_size=0),
             ProcessItem(BP_RECEPTION, BP_RECEPTION, host_settings={"store_target": BO_RECEPTION, "TargetConfigNames": BO_RECEPTION}, pool_size=0),
         ]
@@ -81,6 +85,10 @@ class PharmaConfig:
                           comment="Tâches de validation des commandes complexes : le nom de l'élément est le rôle de workflow ; la liste de travail se consulte par l'API (GET /validations)"),
             OperationItem(WORKFLOW_DIRECTION, "EnsLib.Workflow.Operation", pool_size=1, host_settings={"AutoCreateRole": 1},
                           comment="Seconde validation (direction commerciale) du processus BPL : le nom de l'élément est le rôle de workflow"),
+            OperationItem(BO_FIN_COMPTES, "Pharma.Fin.ComptesBO", pool_size=1, comment="Application financière simulée n° 1, Comptes clients : statut du compte et plafond par commande"),
+            OperationItem(BO_FIN_BUDGET, "Pharma.Fin.BudgetBO", pool_size=1, comment="Application financière simulée n° 2, Budget global : budget annuel par client / filiale, consultation et engagement atomique"),
+            OperationItem(BO_FIN_TRESORERIE, "Pharma.Fin.TresorerieBO", pool_size=1, comment="Application financière simulée n° 3, Trésorerie : disposition continuelle de fonds jusqu'à la fin de l'année"),
+            OperationItem(BO_FIN_JOURNAL, "Pharma.Fin.JournalBO", pool_size=1, comment="Journal des contrôles de fonds (Pharma.Fin.Controle) : décisions et motifs de rejet, cube PharmaControles"),
             OperationItem(BO_LOGISTIQUE, BO_LOGISTIQUE, pool_size=1, host_settings={"FailureTimeout": 0},
                           comment="Fait avancer les statuts des commandes et enregistre les sorties de stock"),
             OperationItem(BO_RECEPTION, BO_RECEPTION, pool_size=1, host_settings={"FailureTimeout": 0},

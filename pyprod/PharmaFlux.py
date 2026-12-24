@@ -103,7 +103,7 @@ class CommandeBS(BusinessService):
     """Service d'entrée d'un canal de commande (une instance par canal dans la production)."""
     ADAPTER = IRISParameter("PharmaFlux.CommandeAdapter")
 
-    target_config_names = IRISProperty(description="Processus qui traite chaque commande (le portail en trace le lien)", settings=TARGET_SELECTOR)
+    target_config_names = IRISProperty(description="Processus qui traite chaque commande, puis processus BPL de contrôle de fonds (le portail en trace les liens)", settings=TARGET_SELECTOR)
 
     def OnProcessInput(self, input):
         try:
@@ -111,8 +111,14 @@ class CommandeBS(BusinessService):
             if not lignes:
                 return Status.OK()          # aucun produit disponible dans l'agence : pas de commande
             nom, montant = flow.resume_commande(input["pharmacie"], lignes)
+            cibles = [c.strip() for c in self.target_config_names.split(",")]
+            if len(cibles) > 1:
+                # contrôle de fonds (processus BPL) avant tout enregistrement : une commande rejetée n'est pas créée (elle est tracée dans Pharma.Fin.Controle)
+                acceptee, _ = flow.controler_fonds(self, cibles[1], input["pharmacie"], input["canal"], montant)
+                if not acceptee:
+                    return Status.OK()
             message = CommandeMsg(pharmacie=input["pharmacie"], canal=input["canal"], lignes=lignes, panier=json.dumps(lignes, ensure_ascii=False), pharmacie_nom=nom, description=flow.texte_commande(lignes), montant_estime=montant, **flow.lieux_pharmacie(input["pharmacie"]))
-            status, _ = flow.sync_call(self, self.target_config_names.split(",")[0].strip(), message)
+            status, _ = flow.sync_call(self, cibles[0], message)
             return status
         except Exception as e:
             IRISLog.Error(f"CommandeBS.OnProcessInput : {e}")
@@ -383,6 +389,13 @@ class ApiBS(BusinessService):
                 return Status.OK()
             cibles = [c.strip() for c in self.target_config_names.split(",")]
             lignes = flow.enrichir(demande.get("lignes"))
+            if len(cibles) > 3:
+                # contrôle de fonds (BPL, applications financières simulées) avant tout circuit : un rejet met fin à la commande
+                _, estime0 = flow.resume_commande(demande["pharmacie"], lignes)
+                acceptee, rejet = flow.controler_fonds(self, cibles[3], demande["pharmacie"], demande["canal"], estime0)
+                if not acceptee:
+                    flow.resultat_api(correlation, {"ok": False, "rejetee": True, "montant": round(estime0, 2), **rejet})
+                    return Status.OK()
             motifs, montant = flow.analyser_commande(demande["pharmacie"], lignes) if len(cibles) > 1 else ([], 0.0)
             circuit = demande.get("circuit")
             if circuit == "bpl" and len(cibles) > 2:
@@ -446,6 +459,10 @@ class WorkflowSimBS(BusinessService):
         try:
             cibles = [c.strip() for c in self.target_config_names.split(",")]
             pharmacie, canal, lignes = input["pharmacie"], input["canal"], flow.enrichir(input["lignes"])
+            if len(cibles) > 3:
+                _, estime0 = flow.resume_commande(pharmacie, lignes)
+                if not flow.controler_fonds(self, cibles[3], pharmacie, canal, estime0)[0]:
+                    return Status.OK()      # fonds insuffisants : la commande simulée est rejetée avant toute validation humaine
             motifs, montant = flow.analyser_commande(pharmacie, lignes)
             if input.get("bpl") and len(cibles) > 2:
                 motifs = motifs or ["Circuit à deux niveaux (simulation)"]

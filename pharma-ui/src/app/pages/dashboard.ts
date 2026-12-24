@@ -5,23 +5,28 @@ import { Analytique, Api, Exploration, FiltreMdx, GATEWAY, ListingSource, Superv
 import { AuthService } from '../auth';
 import { L, LOCALE } from '../i18n';
 import { ChartCmp } from './chart';
+import { Fonds } from './fonds';
 
-type Cube = 'ventes' | 'stocks';
+type Cube = 'ventes' | 'stocks' | 'fonds' | 'controles';
 
 /** Niveaux de chaque dimension (hiérarchie) des cubes : sert au drill-down. */
 const NIVEAUX: Record<string, string[]> = {
   'Date.H1': ['Annee', 'Mois', 'Jour'], 'Heure.H1': ['Heure', 'HeureMinute'], 'Produit.H1': ['ATC1', 'Molecule', 'Produit'], 'Laboratoire.H1': ['Laboratoire'],
   'Pharmacie.H1': ['Region', 'Departement', 'Pharmacie'], 'Groupement.H1': ['Groupement'], 'Canal.H1': ['Canal'], 'Statut.H1': ['Statut'],
   'Type.H1': ['Type'], 'Type.H2': ['Froid'], 'Entrepot.H1': ['Region', 'Entrepot'], 'TypeMvt.H1': ['Type'], 'Froid.H1': ['Froid'],
+  'Annee.H1': ['Annee'], 'Decision.H1': ['Decision'], 'Motif.H1': ['Motif'], 'Etape.H1': ['Etape'], 'Compte.H1': ['Statut'],
 };
 const DIM_CUBES: Record<Cube, string[]> = {
   ventes: ['Date.H1', 'Heure.H1', 'Produit.H1', 'Laboratoire.H1', 'Pharmacie.H1', 'Groupement.H1', 'Canal.H1', 'Statut.H1', 'Type.H1', 'Type.H2', 'Entrepot.H1'],
   stocks: ['Date.H1', 'Heure.H1', 'Produit.H1', 'Laboratoire.H1', 'Entrepot.H1', 'TypeMvt.H1', 'Froid.H1'],
+  fonds: ['Annee.H1', 'Pharmacie.H1', 'Groupement.H1', 'Compte.H1'],
+  controles: ['Date.H1', 'Heure.H1', 'Decision.H1', 'Motif.H1', 'Etape.H1', 'Pharmacie.H1', 'Groupement.H1', 'Canal.H1'],
 };
 const NOM_DIM: Record<string, string> = { Date: L('Période', 'Period'), Heure: L('Heure', 'Hour'), Produit: L('Produit', 'Product'), Laboratoire: L('Laboratoire', 'Lab'), Pharmacie: L('Pharmacie', 'Pharmacy'),
-  Groupement: L('Groupement', 'Group'), Canal: L('Canal', 'Channel'), Statut: L('Statut', 'Status'), Type: L('Conservation', 'Storage'), Entrepot: L('Agence', 'Branch'), TypeMvt: L('Mouvement', 'Movement'), Froid: L('Conservation', 'Storage') };
+  Groupement: L('Groupement', 'Group'), Canal: L('Canal', 'Channel'), Statut: L('Statut', 'Status'), Type: L('Conservation', 'Storage'), Entrepot: L('Agence', 'Branch'), TypeMvt: L('Mouvement', 'Movement'), Froid: L('Conservation', 'Storage'),
+  Annee: L('Année', 'Year'), Decision: L('Décision', 'Decision'), Motif: L('Motif de rejet', 'Rejection reason'), Etape: L('Application financière', 'Finance application'), Compte: L('Compte', 'Account') };
 
-interface Expl { cube: Cube; dim: string; hier?: string; niveaux: string[]; mesures: string[]; top?: number; naturel?: boolean; queue?: number; }
+interface Expl { /** ne compte que les commandes rejetées (cube des contrôles) */ rejets?: boolean; cube: Cube; dim: string; hier?: string; niveaux: string[]; mesures: string[]; top?: number; naturel?: boolean; queue?: number; }
 interface Serie { label: string; col: number; color?: string; }
 interface PanelSpec { titre: string; type: 'bar' | 'line' | 'doughnut'; series: Serie[]; horizontal?: boolean; stacked?: boolean; large?: boolean; vide?: string;
   expl?: Expl; q?: string; pickFiltre?: { dim: string; hier: string; niveau: string }; lien?: string; }
@@ -30,6 +35,8 @@ interface Profil { id: string; icone: string; titre: string; sous: string; kpis:
 
 const BLEU = '#2f6fed', VERT = '#13a89e', AMBRE = '#f4a62a', ROSE = '#e0556b', VIOLET = '#7a5af8';
 const MES_KPI = ['CA', 'Quantite', 'Lignes', 'Remise'];
+const MES_FONDS = ['Budget', 'Engage', 'Reste', 'PctConso'], MES_CTRL = ['Controles', 'Rejets', 'MontantRejete', 'TauxRejet'];
+const ANNEE_COURANTE = String(new Date().getFullYear());
 
 const PROFILS: Profil[] = [
   {
@@ -110,11 +117,32 @@ const PROFILS: Profil[] = [
       { titre: L('Activité des 14 derniers jours (lignes)', 'Last 14 days (lines)'), type: 'bar', expl: { cube: 'ventes', dim: 'Date', niveaux: ['Jour'], mesures: ['Lignes'], naturel: true, queue: 14 }, series: [{ label: L('Lignes', 'Lines'), col: 0, color: VIOLET }] },
     ],
   },
+  {
+    id: 'finance', icone: '💶', titre: L('Direction financière', 'Finance'), sous: L('Fonds disponibles par client et filiale, commandes rejetées par le contrôle de fonds', 'Funds available per customer and subsidiary, orders rejected by the funds check'),
+    kpis: [
+      { label: L('Reste disponible', 'Funds left'), expl: { cube: 'fonds', mesures: MES_FONDS }, col: 2, unite: ' €', color: VERT, live: true },
+      { label: L('Budget consommé', 'Budget used'), expl: { cube: 'fonds', mesures: MES_FONDS }, col: 3, unite: ' %', dec: 1, color: BLEU, live: true },
+      { label: L('Commandes rejetées', 'Orders rejected'), expl: { cube: 'controles', mesures: MES_CTRL }, col: 1, color: ROSE, live: true },
+      { label: L('Montant rejeté', 'Rejected amount'), expl: { cube: 'controles', mesures: MES_CTRL }, col: 2, unite: ' €', color: AMBRE },
+      { label: L('Taux de rejet', 'Rejection rate'), expl: { cube: 'controles', mesures: MES_CTRL }, col: 3, unite: ' %', dec: 1, color: VIOLET },
+    ],
+    panels: [
+      { titre: L('Commandes rejetées par motif', 'Rejected orders by reason'), type: 'doughnut', expl: { cube: 'controles', dim: 'Motif', niveaux: ['Motif'], mesures: ['Rejets', 'MontantRejete'], rejets: true }, series: [{ label: L('Rejets', 'Rejections'), col: 0 }] },
+      { titre: L('Rejets par application financière', 'Rejections by finance application'), type: 'bar', expl: { cube: 'controles', dim: 'Etape', niveaux: ['Etape'], mesures: ['Rejets', 'MontantRejete'], rejets: true }, series: [{ label: L('Rejets', 'Rejections'), col: 0, color: ROSE }] },
+      { titre: L('Rejets par client : région › département › pharmacie', 'Rejections by customer: region › department › pharmacy'), type: 'bar', horizontal: true, large: true,
+        expl: { cube: 'controles', dim: 'Pharmacie', niveaux: ['Region', 'Departement', 'Pharmacie'], mesures: ['Rejets', 'MontantRejete'], top: 15, rejets: true }, series: [{ label: L('Rejets', 'Rejections'), col: 0, color: ROSE }] },
+      { titre: L('Rejets par jour (14 derniers jours)', 'Rejections per day (last 14 days)'), type: 'bar', expl: { cube: 'controles', dim: 'Date', niveaux: ['Jour'], mesures: ['Rejets'], naturel: true, queue: 14, rejets: true }, series: [{ label: L('Rejets', 'Rejections'), col: 0, color: ROSE }] },
+      { titre: L('Reste disponible par groupement (€)', 'Funds left by group (€)'), type: 'bar', expl: { cube: 'fonds', dim: 'Groupement', niveaux: ['Groupement'], mesures: ['Reste', 'PctConso'] }, series: [{ label: L('Reste (€)', 'Left (€)'), col: 0, color: VERT }] },
+      { titre: L('Budget consommé : groupement', 'Budget used by group'), type: 'doughnut', expl: { cube: 'fonds', dim: 'Groupement', niveaux: ['Groupement'], mesures: ['Engage', 'Reste'] }, series: [{ label: L('Engagé (€)', 'Committed (€)'), col: 0 }] },
+      { titre: L('Clients au budget le plus consommé (%) : région › département › pharmacie', 'Customers by budget used (%)'), type: 'bar', horizontal: true, large: true,
+        expl: { cube: 'fonds', dim: 'Pharmacie', niveaux: ['Region', 'Departement', 'Pharmacie'], mesures: ['PctConso', 'Reste'], top: 15 }, series: [{ label: L('% consommé', '% used'), col: 0, color: AMBRE }] },
+    ],
+  },
 ];
 const cleNiveau = (f: { dim: string; hier: string }) => `${f.dim}.${f.hier}`;
 const rang = (f: { dim: string; hier: string; niveau: string }) => (NIVEAUX[cleNiveau(f)] ?? []).indexOf(f.niveau);
 /** Niveaux qui n'existent que dans un des deux cubes (région d'agence : cube des stocks seulement). */
-const INVALIDES: Record<Cube, string[]> = { ventes: ['Entrepot.H1.Region'], stocks: [] };
+const INVALIDES: Record<Cube, string[]> = { ventes: ['Entrepot.H1.Region'], stocks: [], fonds: [], controles: [] };
 const valide = (cube: Cube, f: { dim: string; hier: string; niveau: string }) => DIM_CUBES[cube].includes(cleNiveau(f)) && !INVALIDES[cube].includes(`${cleNiveau(f)}.${f.niveau}`);
 
 const PAR_UTILISATEUR: Record<string, string> = { 'pharmacien.resp': 'pharmacie', 'logistique.resp': 'logistique', 'direction.co': 'direction' };
@@ -125,7 +153,7 @@ interface Filtre extends FiltreMdx { libelle: string; }
  *  le listing des lignes des tables sources est synchronisé avec les sélections. */
 @Component({
   selector: 'app-dashboard',
-  imports: [ChartCmp, RouterLink],
+  imports: [ChartCmp, RouterLink, Fonds],
   template: `
     <div class="head">
       <div><h1>{{ profil().icone }} {{ profil().titre }}</h1><p class="muted">{{ profil().sous }}</p></div>
@@ -148,6 +176,8 @@ interface Filtre extends FiltreMdx { libelle: string; }
       }
     </div>
 
+    @if (profilId() === 'finance') { <app-fonds /> }
+
     <div class="grid">
       @for (p of vue().panels; track p.titre) {
         <div class="panel" [class.w2]="p.large" [class.empty]="p.vide"><h3>{{ p.titre }}@if (p.niveauLibelle) { <span class="niv">{{ p.niveauLibelle }}</span> }</h3>
@@ -165,8 +195,14 @@ interface Filtre extends FiltreMdx { libelle: string; }
 
     <div class="panel listing">
       <div class="lhead"><h3>🗂️ {{ L('Lignes des tables sources', 'Source table rows') }}</h3>
-        <div class="tabs"><button [class.sec]="cubeListing() !== 'ventes'" (click)="setCube('ventes')">{{ L('Lignes de commande', 'Order lines') }}</button>
-          <button [class.sec]="cubeListing() !== 'stocks'" (click)="setCube('stocks')">{{ L('Mouvements de stock', 'Stock movements') }}</button></div></div>
+        <div class="tabs">
+          @if (profilId() === 'finance') {
+            <button [class.sec]="cubeListing() !== 'controles'" (click)="setCube('controles')">{{ L('Contrôles de fonds', 'Funds checks') }}</button>
+            <button [class.sec]="cubeListing() !== 'fonds'" (click)="setCube('fonds')">{{ L('Budgets annuels', 'Annual budgets') }}</button>
+          } @else {
+            <button [class.sec]="cubeListing() !== 'ventes'" (click)="setCube('ventes')">{{ L('Lignes de commande', 'Order lines') }}</button>
+            <button [class.sec]="cubeListing() !== 'stocks'" (click)="setCube('stocks')">{{ L('Mouvements de stock', 'Stock movements') }}</button>
+          }</div></div>
       @if (listing(); as l) {
         <p class="muted">{{ L('Les', 'The') }} {{ l.lignes.length }} {{ L('lignes les plus récentes', 'most recent rows') }}@if (l.total !== '') { {{ L('sur', 'of') }} {{ fmt(+l.total, 0) }} }
           {{ filtresCube().length ? L('pour la sélection :', 'for the selection:') : L('(aucune sélection)', '(no selection)') }}
@@ -223,7 +259,8 @@ export class Dashboard implements OnInit, OnDestroy {
       const e = parDim.get(cleNiveau(f));
       if (!e || rang(f) > rang(e)) parDim.set(cleNiveau(f), f);
     }
-    return [...parDim.values()].map(f => ({ dim: f.dim, hier: f.hier, niveau: f.niveau, cle: f.cle }));
+    const l = [...parDim.values()].map(f => ({ dim: f.dim, hier: f.hier, niveau: f.niveau, cle: f.cle }));
+    return cube === 'fonds' ? [...l, { dim: 'Annee', hier: 'H1', niveau: 'Annee', cle: ANNEE_COURANTE }] : l;     // le cube des fonds garde une ligne par année : seule l'année en cours compte
   }
   filtresCube = computed(() => this.filtres().filter(f => valide(this.cubeListing(), f)));
   nomDim = (d: string) => NOM_DIM[d] ?? d;
@@ -272,7 +309,12 @@ export class Dashboard implements OnInit, OnDestroy {
 
   ngOnInit() { this.load(); this.timer = setInterval(() => this.load(), 5000); }
   ngOnDestroy() { clearInterval(this.timer); }
-  choisir(id: string) { this.profilId.set(id); this.filtres.set([]); this.load(); }
+  choisir(id: string) {
+    this.profilId.set(id); this.filtres.set([]);
+    const fin = id === 'finance', cube = this.cubeListing();
+    if (fin && cube !== 'controles' && cube !== 'fonds') this.cubeListing.set('controles'); else if (!fin && (cube === 'controles' || cube === 'fonds')) this.cubeListing.set('ventes');
+    this.load();
+  }
   aller(url: string) { this.router.navigateByUrl(url); }
   /** Visual Trace de la session d'une ligne du listing (colonne « Session trace » : listing du cube des ventes). */
   protected readonly vq = vq;
@@ -323,6 +365,7 @@ export class Dashboard implements OnInit, OnDestroy {
     for (const sp of p.panels) if (sp.expl) {
       const e = sp.expl, n = this.niveauDe(e);
       const filtres = this.filtresDe(e.cube, n.cle);
+      if (e.rejets) filtres.push({ dim: 'Decision', hier: 'H1', niveau: 'Decision', cle: 'Rejetée' });
       if (n.parent && valide(e.cube, n.parent)) filtres.push({ dim: n.parent.dim, hier: n.parent.hier, niveau: n.parent.niveau, cle: n.parent.cle });
       this.api.explorer({ cube: e.cube, dim: e.dim, hier: e.hier ?? 'H1', niveau: e.niveaux[n.d], mesures: e.mesures, filtres, top: e.top, tri: e.naturel ? 'naturel' : 'valeur', queue: n.d === 0 ? e.queue : undefined })
         .subscribe(r => this.expl.update(d => ({ ...d, [this.cleReq(sp)]: r })));

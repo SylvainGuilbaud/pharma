@@ -8,20 +8,22 @@ import { L, LOCALE } from '../i18n';
 import { ChartCmp } from './chart';
 import { Retour } from '../retour';
 import { Carte } from './carte';
+import { Fonds } from './fonds';
 import { Question } from './question';
 import { DetailPopup } from './detail-popup';
 import { vq } from './view';
 
-type Onglet = 'ventes' | 'stocks' | 'jour' | 'carte' | 'question';
+type Onglet = 'ventes' | 'stocks' | 'jour' | 'fonds' | 'carte' | 'question';
+type Cube = 'PharmaVentes' | 'PharmaStocks' | 'PharmaFonds' | 'PharmaControles';
 /** Un panneau : une requête DeepSee (pivot enregistré ou MDX sur un cube) affichée en graphique ou en tableau. */
 interface Panneau {
   id: string; titre: string; type: 'bar' | 'line' | 'doughnut' | 'table'; large?: boolean; horizontal?: boolean; chrono?: boolean; recentPremier?: boolean; fenetre?: boolean; drill?: Drill; cols?: number[]; unite?: string;
   pivot?: string; filtres?: string[]; mdx?: string;
   /** Clic sur une ligne = lignes sources directement : cube, contexte fixe et niveau du membre de la ligne. */
-  ligneSource?: { cube: 'PharmaVentes' | 'PharmaStocks'; contexte: Membre[]; dim: string; hier: string; niveau: string };
+  ligneSource?: { cube: Cube; contexte: Membre[]; dim: string; hier: string; niveau: string };
 }
 /** Drill-down d'un panneau : cube interrogé et mesures affichées ; les dimensions proposées viennent du cube (API Info/Filters). */
-interface Drill { cube: 'PharmaVentes' | 'PharmaStocks'; mesures: string[]; }
+interface Drill { cube: Cube; mesures: string[]; /** Contexte permanent (ex. décision = rejetée) : conservé à tous les niveaux du drill-down et dans les lignes sources. */ fixe?: Membre[]; }
 /** Étape du chemin : le membre cliqué (contexte) et le niveau choisi ensuite pour l'axe. */
 interface Etape extends Membre { axe: Niveau; }
 interface Fenetre { pid: string; dim: string; hier: string; niveau: string; de: string; a: string; deLib: string; aLib: string; i0: number; i1: number; }
@@ -46,7 +48,39 @@ const KPI_JOUR: Kpi[] = [
   { id: 'jli', label: L("Lignes de commande aujourd'hui", 'Order lines today'), mdx: `SELECT {[Measures].[CA],[Measures].[Quantite],[Measures].[Lignes]} ON 0 ${V} %FILTER [Date].[H1].[Jour].&[NOW]`, col: 2 },
 ];
 
+const C = 'FROM [PharmaControles]', F = 'FROM [PharmaFonds]';
+const ANNEE = new Date().getFullYear();
+const AN_F = `WHERE ([Annee].[H1].[Annee].&[${ANNEE}])`, REJETEES = 'WHERE ([Decision].[H1].[Decision].&[Rejetée])';
+const MEMBRE_ANNEE: Membre = { dim: 'Annee', hier: 'H1', niveau: 'Annee', cle: String(ANNEE), nom: String(ANNEE) };
+const MEMBRE_REJETEE: Membre = { dim: 'Decision', hier: 'H1', niveau: 'Decision', cle: 'Rejetée', nom: L('Rejetée', 'Rejected') };
+const MES_F = '{[Measures].[Budget],[Measures].[Engage],[Measures].[Reste],[Measures].[PctConso]}', MES_C = '{[Measures].[Controles],[Measures].[Rejets],[Measures].[MontantRejete],[Measures].[TauxRejet]}';
+const KPI_FONDS: Kpi[] = [
+  { id: 'kfb', label: L('Budget annuel', 'Annual budget'), mdx: `SELECT ${MES_F} ON 0 ${F} ${AN_F}`, col: 0, unite: ' €' },
+  { id: 'kfe', label: L('Engagé dans l\'année', 'Committed this year'), mdx: `SELECT ${MES_F} ON 0 ${F} ${AN_F}`, col: 1, unite: ' €' },
+  { id: 'kfr', label: L('Reste disponible', 'Funds left'), mdx: `SELECT ${MES_F} ON 0 ${F} ${AN_F}`, col: 2, unite: ' €' },
+  { id: 'kfp', label: L('Budget consommé', 'Budget used'), mdx: `SELECT ${MES_F} ON 0 ${F} ${AN_F}`, col: 3, unite: ' %', dec: 1 },
+  { id: 'kcn', label: L('Commandes contrôlées', 'Orders checked'), mdx: `SELECT ${MES_C} ON 0 ${C}`, col: 0 },
+  { id: 'kcr', label: L('Commandes rejetées', 'Orders rejected'), mdx: `SELECT ${MES_C} ON 0 ${C}`, col: 1 },
+  { id: 'kcm', label: L('Montant rejeté', 'Rejected amount'), mdx: `SELECT ${MES_C} ON 0 ${C}`, col: 2, unite: ' €' },
+  { id: 'kct', label: L('Taux de rejet', 'Rejection rate'), mdx: `SELECT ${MES_C} ON 0 ${C}`, col: 3, unite: ' %', dec: 1 },
+];
+const DR_REJETS: Drill = { cube: 'PharmaControles', mesures: ['Rejets', 'MontantRejete'], fixe: [MEMBRE_REJETEE] };
+const DR_FONDS = (mesures: string[]): Drill => ({ cube: 'PharmaFonds', mesures, fixe: [MEMBRE_ANNEE] });
+
 const ONGLETS: Record<Onglet, { titre: string; kpis: Kpi[]; panneaux: Panneau[] }> = {
+  fonds: {
+    titre: L('Fonds', 'Funds'), kpis: KPI_FONDS, panneaux: [
+      { id: 'f1', titre: L('Commandes rejetées par motif', 'Rejected orders by reason'), type: 'doughnut', cols: [0], mdx: `SELECT {[Measures].[Rejets],[Measures].[MontantRejete]} ON 0, NON EMPTY [Motif].[H1].[Motif].Members ON 1 ${C} ${REJETEES}`, drill: DR_REJETS },
+      { id: 'f2', titre: L('Rejets par application financière', 'Rejections by finance application'), type: 'bar', horizontal: true, cols: [0], mdx: `SELECT {[Measures].[Rejets],[Measures].[MontantRejete]} ON 0, NON EMPTY [Etape].[H1].[Etape].Members ON 1 ${C} ${REJETEES}`, drill: DR_REJETS },
+      { id: 'f3', titre: L('Rejets par jour (30 derniers jours)', 'Rejections per day (last 30 days)'), type: 'line', large: true, fenetre: true, mdx: `SELECT {[Measures].[Rejets]} ON 0, TAIL([Date].[H1].[Jour].Members,30) ON 1 ${C}`, drill: { cube: 'PharmaControles', mesures: ['Rejets'], fixe: [MEMBRE_REJETEE] } },
+      { id: 'f4', titre: L('Rejets par groupement', 'Rejections by group'), type: 'bar', cols: [0], mdx: `SELECT {[Measures].[Rejets],[Measures].[MontantRejete]} ON 0, NON EMPTY [Groupement].[H1].[Groupement].Members ON 1 ${C} ${REJETEES}`, drill: DR_REJETS },
+      { id: 'f5', titre: L('Commandes contrôlées : acceptées / rejetées', 'Orders checked: accepted / rejected'), type: 'doughnut', cols: [0], mdx: `SELECT {[Measures].[Controles],[Measures].[MontantControle],[Measures].[TauxRejet]} ON 0, NON EMPTY [Decision].[H1].[Decision].Members ON 1 ${C}`, drill: { cube: 'PharmaControles', mesures: ['Controles', 'MontantControle'] } },
+      { id: 'f6', titre: L('15 clients avec le plus de rejets', 'Top 15 customers by rejections'), type: 'table', large: true, mdx: `SELECT {[Measures].[Rejets],[Measures].[MontantRejete]} ON 0, TOPCOUNT([Pharmacie].[H1].[Pharmacie].Members,15,[Measures].[Rejets]) ON 1 ${C} ${REJETEES}`, drill: DR_REJETS },
+      { id: 'f7', titre: L('Budget consommé par groupement (%)', 'Budget used by group (%)'), type: 'bar', cols: [3], mdx: `SELECT ${MES_F} ON 0, NON EMPTY [Groupement].[H1].[Groupement].Members ON 1 ${F} ${AN_F}`, drill: DR_FONDS(['Budget', 'Engage', 'Reste']) },
+      { id: 'f8', titre: L('Reste disponible par région (€)', 'Funds left by region (€)'), type: 'bar', horizontal: true, cols: [2], mdx: `SELECT ${MES_F} ON 0, NON EMPTY [Pharmacie].[H1].[Region].Members ON 1 ${F} ${AN_F}`, drill: DR_FONDS(['Budget', 'Engage', 'Reste']) },
+      { id: 'f9', titre: L('15 clients au budget le plus consommé', 'Top 15 customers by budget used'), type: 'table', large: true, mdx: `SELECT ${MES_F} ON 0, TOPCOUNT([Pharmacie].[H1].[Pharmacie].Members,15,[Measures].[PctConso]) ON 1 ${F} ${AN_F}`, drill: DR_FONDS(['Budget', 'Reste']) },
+    ],
+  },
   carte: { titre: L('Carte', 'Map'), kpis: [], panneaux: [] },
   question: { titre: L('Question', 'Ask'), kpis: [], panneaux: [] },
   ventes: {
@@ -90,7 +124,7 @@ const ONGLETS: Record<Onglet, { titre: string; kpis: Kpi[]; panneaux: Panneau[] 
 /** Tableaux de bord de pilotage : toutes les données viennent de l'API REST DeepSee d'IRIS (/api/deepsee), par pivots enregistrés ou requêtes MDX sur les cubes. */
 @Component({
   selector: 'app-pilotage',
-  imports: [ChartCmp, RouterLink, Carte, DetailPopup, Question],
+  imports: [ChartCmp, RouterLink, Carte, DetailPopup, Question, Fonds],
   template: `
     <h1>🧭 {{ L('Pilotage', 'Steering') }}</h1>
     <p class="muted">{{ L("Tableaux de bord alimentés par l'API REST DeepSee d'IRIS : pivots enregistrés et requêtes MDX sur les cubes PharmaVentes et PharmaStocks (actualisation toutes les 10 s).",
@@ -105,8 +139,9 @@ const ONGLETS: Record<Onglet, { titre: string; kpis: Kpi[]; panneaux: Panneau[] 
         <button class="sec mini" (click)="effacerFenetre()">✕ {{ L('Effacer', 'Clear') }}</button></p>
     }
     <div class="kpis">
-      @for (k of def[onglet()].kpis; track k.id) { <div class="kpi"><span>{{ k.label }}</span><b>{{ kpi(k) }}</b><small class="src">MDX · {{ k.mdx.includes('PharmaStocks') ? 'PharmaStocks' : 'PharmaVentes' }}</small></div> }
+      @for (k of def[onglet()].kpis; track k.id) { <div class="kpi"><span>{{ k.label }}</span><b>{{ kpi(k) }}</b><small class="src">MDX · {{ cubeDe(k.mdx) }}</small></div> }
     </div>
+    @if (onglet() === 'fonds') { <app-fonds /> }
     @if (detail(); as d) { <app-detail-popup [titre]="d.titre" [source]="d.cube" [donnees]="d.donnees" [erreur]="d.erreur" [pageInitiale]="pageDetail().page" [tailleInitiale]="pageDetail().taille" (fermer)="detail.set(null)" (lien)="memoriser($event)" /> }
     @if (menu(); as m) {
       <div class="fond" (click)="menu.set(null)"><section class="panel modale menu" (click)="$event.stopPropagation()">
@@ -186,7 +221,7 @@ export class Pilotage implements OnInit, OnDestroy {
   private readonly router = inject(Router);
   protected readonly L = L; protected readonly vq = vq;
   protected readonly def = ONGLETS;
-  protected readonly onglets: Onglet[] = ['ventes', 'stocks', 'jour', 'carte', 'question'];
+  protected readonly onglets: Onglet[] = ['ventes', 'stocks', 'jour', 'fonds', 'carte', 'question'];
   onglet = signal<Onglet>('ventes');
   donnees = signal<Record<string, Grille>>({});
   erreurs = signal<Record<string, string>>({});
@@ -215,7 +250,7 @@ export class Pilotage implements OnInit, OnDestroy {
       const p = e.detail && Object.values(ONGLETS).flatMap(o => o.panneaux).find(x => x.id === e.detail!.pid);
       if (p) { this.voirDetail(p, e.detail!.extra); this.pageDetail.set({ page: e.detail!.page ?? 0, taille: e.detail!.taille ?? 25 }); }
     }
-    for (const c of ['PharmaVentes', 'PharmaStocks']) this.ds.niveaux(c).subscribe(n => this.niv.update(m => ({ ...m, [c]: n })));
+    for (const c of ['PharmaVentes', 'PharmaStocks', 'PharmaFonds', 'PharmaControles']) this.ds.niveaux(c).subscribe(n => this.niv.update(m => ({ ...m, [c]: n })));
     this.charger(); this.timer = setInterval(() => this.charger(), 10000); }
   ngOnDestroy() { clearInterval(this.timer); }
   choisir(o: Onglet) { this.agrandi.set(null); this.onglet.set(o); this.charger(); }
@@ -239,7 +274,7 @@ export class Pilotage implements OnInit, OnDestroy {
   private lancerPanneau(p: Panneau) {
     const c = this.chemin(p), dr = p.drill;
     const libre = this.axeLibre(p);
-    if (dr && (c.length || libre)) this.lancer(p.id, this.ds.vue(dr.cube, dr.mesures, libre ?? c[c.length - 1].axe, c));
+    if (dr && (c.length || libre)) this.lancer(p.id, this.ds.vue(dr.cube, dr.mesures, libre ?? c[c.length - 1].axe, [...(dr.fixe ?? []), ...c]));
     else {
       const f = this.fenetre(), filtre = f && f.pid !== p.id ? [this.specFenetre(f)] : [];   // le graphique où la fenêtre est tracée reste complet
       this.lancer(p.id, p.pivot ? this.ds.pivot(p.pivot, [...(p.filtres ?? []), ...filtre]) : this.ds.mdx(f && f.pid !== p.id ? this.avecFenetre(p.mdx!) : p.mdx!));
@@ -262,7 +297,7 @@ export class Pilotage implements OnInit, OnDestroy {
   async analyzerDrill(p: Panneau) {
     const dr = p.drill; if (!dr) return;
     const c = this.chemin(p), ax = this.axeLibre(p) ?? c.at(-1)?.axe; if (!ax) return;
-    const g = this.donnees()[p.id], par = new Map<string, Membre>(); for (const m of c) par.set(`${m.dim}.${m.hier}`, m);
+    const g = this.donnees()[p.id], par = new Map<string, Membre>(); for (const m of [...(dr.fixe ?? []), ...c]) par.set(`${m.dim}.${m.hier}`, m);
     const filtres = [...par.values()].map(m => ({ spec: DeepSee.membre(m), key: `&[${m.cle}]`, text: m.nom }));
     const titre = `${p.titre}${c.length ? ' › ' + c.map(e => e.nom).join(' › ') : ''} › ${ax.caption}`;
     try {
@@ -306,7 +341,7 @@ export class Pilotage implements OnInit, OnDestroy {
   /** Bouton ⤵ : propose toutes les dimensions du cube (hors dimensions déjà filtrées) pour réafficher le panneau. */
   ouvrirDimensions(p: Panneau) {
     const dr = p.drill, tous = dr ? this.niv()[dr.cube] ?? [] : []; if (!dr) return;
-    const filtrees = new Set(this.chemin(p).map(e => e.dim));
+    const filtrees = new Set([...(dr.fixe ?? []), ...this.chemin(p)].map(e => e.dim));
     this.menu.set({ p, membre: null, options: tous.filter(n => !filtrees.has(n.dim)), niveau: '' });
   }
   /** Clic sur un élément : propose les dimensions du cube pour le détailler (jamais les lignes sources d'emblée). */
@@ -314,7 +349,7 @@ export class Pilotage implements OnInit, OnDestroy {
     const dr = p.drill, l = this.lignes(p)[i], tous = dr ? this.niv()[dr.cube] ?? [] : [];
     if (!dr || !l?.cle || !l.niveau || !l.dim || !l.hier) return;
     const membre: Membre = { dim: l.dim, hier: l.hier, niveau: l.niveau, cle: l.cle, nom: l.libelle };
-    const dejaFiltrees = new Set([...this.chemin(p).map(e => e.dim), l.dim]);
+    const dejaFiltrees = new Set([...(dr.fixe ?? []), ...this.chemin(p)].map(e => e.dim).concat(l.dim));
     const rang = tous.findIndex(n => n.dim === l.dim && n.hier === l.hier && n.niveau === l.niveau);
     // 1) hiérarchie de la dimension : on descend automatiquement au niveau suivant tant qu'il en existe un
     const suivant = tous.find((n, k) => n.dim === l.dim && n.hier === l.hier && k > rang);
@@ -351,7 +386,7 @@ export class Pilotage implements OnInit, OnDestroy {
     this.voirDetail(p, [...ls.contexte, { dim: ls.dim, hier: ls.hier, niveau: ls.niveau, cle: l.cle ?? l.libelle, nom: l.libelle }]);
   }
   voirDetail(p: Panneau, extra?: Membre | Membre[]) {
-    const dr = p.drill ?? { cube: p.ligneSource!.cube }, filtres = [...this.chemin(p), ...(extra ? [extra].flat() : [])];
+    const dr = p.drill ?? { cube: p.ligneSource!.cube, fixe: undefined as Membre[] | undefined }, filtres = [...(dr.fixe ?? []), ...this.chemin(p), ...(extra ? [extra].flat() : [])];
     this.menu.set(null); this.pageDetail.set({ page: 0, taille: 25 }); this.detailCtx = { pid: p.id, extra };
     this.detail.set({ titre: `${p.titre} › ${filtres.map(x => x.nom).join(' › ') || L('tout', 'all')}`, cube: dr.cube });
     this.ds.detail(dr.cube, filtres).subscribe({
@@ -367,6 +402,8 @@ export class Pilotage implements OnInit, OnDestroy {
 
   analyzer(pivot: string) { return `${GATEWAY}/csp/healthshare/pharma/_DeepSee.UI.Analyzer.zen?PIVOT=Pharma/Pivots/${pivot}.pivot&$NAMESPACE=PHARMA`; }
   nb(v: number | undefined) { return (v ?? 0).toLocaleString(LOCALE, { maximumFractionDigits: 2 }); }
+  /** Cube interrogé par une requête MDX de KPI (« FROM [Cube] »). */
+  cubeDe(mdx: string) { return /FROM \[(\w+)\]/.exec(mdx)?.[1] ?? ''; }
   kpi(k: Kpi) { const v = this.donnees()[k.id]?.lignes[0]?.valeurs[k.col]; return v === undefined ? '…' : v.toLocaleString(LOCALE, { minimumFractionDigits: k.dec ?? 0, maximumFractionDigits: k.dec ?? 0 }) + (k.unite ?? ''); }
   indices(p: Panneau) { const g = this.donnees()[p.id]; return (this.chemin(p).length ? undefined : p.cols) ?? g?.colonnes.map((_, i) => i) ?? []; }
   colonnes(p: Panneau) { const g = this.donnees()[p.id]; return this.indices(p).map(i => g?.colonnes[i] ?? ''); }

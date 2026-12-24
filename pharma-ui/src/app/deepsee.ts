@@ -21,6 +21,8 @@ interface Brut {
 }
 
 const NS = 'PHARMA';
+/** Mesure quelconque du cube, nécessaire à la syntaxe DRILLTHROUGH. */
+const MESURE_DETAIL: Record<string, string> = { PharmaStocks: 'Entrees', PharmaFonds: 'Budget', PharmaControles: 'Controles' };
 
 /** Client de l'API REST DeepSee d'IRIS (%DeepSee.REST.v3) : /api/deepsee/v3/PHARMA/Data/{PivotExecute|MDXExecute}.
  *  Même origine que le portail : le nginx relaie vers IRIS avec le compte connecté (cookie pharma_auth). */
@@ -66,7 +68,7 @@ export class DeepSee {
 
   private detailBrut(cube: string, filtres: Membre[], max: number, extra = ''): Observable<Detail> {
     return this.http.post<{ Info: { Error?: string | { ErrorMessage: string } }; Result?: { children?: Record<string, string | number>[] } }>(
-      `${this.base}/MDXDrillthrough`, { MDX: `DRILLTHROUGH MAXROWS ${max} SELECT {[Measures].[${cube === 'PharmaStocks' ? 'Entrees' : 'CA'}]} ON 0 FROM [${cube}]${DeepSee.contexte(filtres)}${extra}` }).pipe(map(r => {
+      `${this.base}/MDXDrillthrough`, { MDX: `DRILLTHROUGH MAXROWS ${max} SELECT {[Measures].[${MESURE_DETAIL[cube] ?? 'CA'}]} ON 0 FROM [${cube}]${DeepSee.contexte(filtres)}${extra}` }).pipe(map(r => {
       const err = r.Info?.Error; if (err) throw new Error(typeof err === 'string' ? err : err.ErrorMessage);
       const rows = r.Result?.children ?? [], colonnes = rows.length ? Object.keys(rows[0]) : [];
       return { colonnes, lignes: rows.map(o => colonnes.map(c => o[c])) };

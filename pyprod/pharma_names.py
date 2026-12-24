@@ -14,3 +14,7 @@ BP_VALIDATION_BPL = "Pharma.BPL.ValidationDeuxNiveaux"                          
 WORKFLOW_DIRECTION = "Direction commerciale"                                                   # second rôle de workflow, utilisé par le processus BPL
 
 BS_WORKFLOW_SIM = "PharmaFlux.WorkflowSimBS"
+
+# Contrôle de fonds : processus BPL (src/Pharma/BPL/ControleFonds.cls) et opérations simulant les applications financières (src/Pharma/Fin)
+BP_CONTROLE_FONDS = "Pharma.BPL.ControleFonds"
+BO_FIN_COMPTES, BO_FIN_BUDGET, BO_FIN_TRESORERIE, BO_FIN_JOURNAL = "Fin Comptes clients", "Fin Budget global", "Fin Tresorerie", "Fin Journal controles"

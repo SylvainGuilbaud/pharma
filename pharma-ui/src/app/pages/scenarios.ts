@@ -114,7 +114,7 @@ export class Scenarios {
                       `PharmaVentes cube: order #${c.id} at ${hm}. In the Analyzer (“sales per minute” link), find the ${hm} row (or filter Order hour › Hour:minute = ${hm}) (a cell listing is capped at 1000 rows, the oldest of the selection).`));
       }
       this.set(k, e => ({ ...e, busy: false, session: b.session ? String(b.session) : undefined, trace: b.traceUrl ? GATEWAY + b.traceUrl : undefined }));
-    } catch (x: unknown) { this.log(k, 'Erreur ' + ((x as { status?: number }).status ?? '')); this.set(k, e => ({ ...e, busy: false })); }
+    } catch (x: unknown) { const h = x as { status?: number; error?: { erreur?: string; application?: string } }; this.log(k, `${L('Erreur', 'Error')} ${h.status ?? ''} ${h.error?.erreur ?? ''}${h.error?.application ? ' · ' + h.error.application : ''}`); this.set(k, e => ({ ...e, busy: false })); }
   }
 
   /** Cherche la tâche de la session chez l'utilisateur (elle apparaît après quelques instants) et la valide. */

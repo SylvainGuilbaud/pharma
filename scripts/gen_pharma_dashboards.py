@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Génère les pivots et tableaux de bord IRIS BI (format DFI) de src/Pharma/Analytics/ : cubes PharmaVentes et PharmaStocks (namespace PHARMA).
+"""Génère les pivots et tableaux de bord IRIS BI (format DFI) de src/Pharma/Analytics/ : cubes PharmaVentes, PharmaStocks, PharmaFonds et PharmaControles (namespace PHARMA).
 
 Ils réutilisent les fabriques de ``scripts/gen_dashboards.py`` (pivots, widgets, tableaux de bord) avec les dossiers BI « Pharma/Pivots » et « Pharma ».
 Affichage : DSW (http://localhost:8580/dsw/index.html#!/d/Pharma/Ventes.dashboard?ns=PHARMA), portail IRIS (Analytics) et application PHARMA (menu « DeepSee »).
 
 Usage : python3 scripts/gen_pharma_dashboards.py        puis        scripts/load-dashboards.sh   (ou le bootstrap PHARMA)
 """
+import datetime
 import sys
 from pathlib import Path
 
@@ -16,7 +17,7 @@ from gen_dashboards import Widget, dashboard, measure, pivot   # noqa: E402
 OUT = Path(__file__).resolve().parent.parent / "src" / "Pharma" / "Analytics"
 gd.PIVOT_DIR, gd.DASH_DIR = "Pharma/Pivots", "Pharma"         # les fabriques lisent ces constantes à chaque appel
 
-VENTES, STOCKS = "PHARMAVENTES", "PHARMASTOCKS"
+VENTES, STOCKS, FONDS, CONTROLES = "PHARMAVENTES", "PHARMASTOCKS", "PHARMAFONDS", "PHARMACONTROLES"
 L = lambda dim, lvl, hier="H1": f"[{dim}].[{hier}].[{lvl}]"    # noqa: E731
 
 # dimensions communes
@@ -28,6 +29,11 @@ GROUPEMENT, AGENCE, CANAL, STATUT = L("Groupement", "Groupement"), L("Entrepot",
 FROID_V = L("Type", "Froid", "H2")                              # niveau « chaîne du froid » de la dimension Type (hiérarchie H2)
 # cube Stocks
 REGION_E, ENTREPOT, TYPEMVT, FROID = L("Entrepot", "Region"), L("Entrepot", "Entrepot"), L("TypeMvt", "Type"), L("Froid", "Froid")
+
+
+# cubes de la supervision financière (contrôle de fonds)
+REGION_F, PHARMACIE_F, GROUPEMENT_F, ANNEE_F = L("Pharmacie", "Region"), L("Pharmacie", "Pharmacie"), L("Groupement", "Groupement"), L("Annee", "Annee")
+MOTIF, ETAPE, DECISION = L("Motif", "Motif"), L("Etape", "Etape"), L("Decision", "Decision")
 
 
 def members(level, **kw):
@@ -80,6 +86,23 @@ def main():
     pivots["S_Classes_ATC"] = pivot("S_Classes_ATC", STOCKS, [members(ATC)], [m("StockNet"), m("Valeur")], (), "Stock par classe thérapeutique (ATC niveau 1)")
     pivots["S_Evolution_Jour"] = pivot("S_Evolution_Jour", STOCKS, [jours30], [m("Entrees"), m("Sorties")], (), "Entrées et sorties par jour (30 derniers jours)")
 
+    # ---- cube PharmaFonds : budgets annuels des clients / filiales (année en cours) -----------------------------------------
+    an = [(ANNEE_F, f"&[{datetime.date.today().year}]", str(datetime.date.today().year))]    # année budgétaire en cours (régénérer en janvier)
+    pivots["F_Groupements"] = pivot("F_Groupements", FONDS, [members(GROUPEMENT_F)], [m("Budget"), m("Engage"), m("Reste"), m("PctConso")], an, "Budget, engagé et reste par groupement (année en cours)")
+    pivots["F_Pct_Groupement"] = pivot("F_Pct_Groupement", FONDS, [members(GROUPEMENT_F)], [m("PctConso")], an, "Budget consommé par groupement (%)")
+    pivots["F_Reste_Groupement"] = pivot("F_Reste_Groupement", FONDS, [members(GROUPEMENT_F)], [m("Reste")], an, "Reste disponible par groupement (€)")
+    pivots["F_Reste_Region"] = pivot("F_Reste_Region", FONDS, [members(REGION_F)], [m("Reste")], an, "Reste disponible par région (€)")
+    pivots["F_Clients_Critiques"] = pivot("F_Clients_Critiques", FONDS, [top(PHARMACIE_F, 15, "PctConso")], [m("Budget"), m("Reste"), m("PctConso")], an, "15 clients au budget le plus consommé")
+
+    # ---- cube PharmaControles : commandes contrôlées, rejets par motif ----------------------------------------------------
+    rej = [(DECISION, "&[Rejetée]", "Rejetée")]
+    pivots["C_Motifs"] = pivot("C_Motifs", CONTROLES, [members(MOTIF)], [m("Rejets"), m("MontantRejete")], rej, "Commandes rejetées par motif")
+    pivots["C_Applications"] = pivot("C_Applications", CONTROLES, [members(ETAPE)], [m("Rejets")], rej, "Rejets par application financière")
+    pivots["C_Groupements"] = pivot("C_Groupements", CONTROLES, [members(GROUPEMENT_F)], [m("Rejets")], rej, "Rejets par groupement")
+    pivots["C_Evolution_Jour"] = pivot("C_Evolution_Jour", CONTROLES, [jours30], [m("Rejets")], (), "Rejets par jour (30 derniers jours)")
+    pivots["C_Decisions"] = pivot("C_Decisions", CONTROLES, [members(DECISION)], [m("Controles"), m("MontantControle"), m("TauxRejet")], (), "Commandes contrôlées : acceptées et rejetées")
+    pivots["C_Top_Pharmacies"] = pivot("C_Top_Pharmacies", CONTROLES, [top(PHARMACIE_F, 15, "Rejets")], [m("Rejets"), m("MontantRejete")], rej, "15 clients avec le plus de rejets")
+
     # Widget(nom, titre, pivot, type, colonne, ligne, largeur, hauteur) : grille de 12 colonnes
     fv = [(REGION, "Région"), (LABO, "Laboratoire"), (CANAL, "Canal"), (MOIS, "Mois")]
     dashboards["Ventes"] = dashboard(
@@ -115,6 +138,28 @@ def main():
             Widget("TopLabos", "10 laboratoires par valeur de stock (€)", "S_Top_Labos", "bar", 8, 8, 4, 4),
             Widget("Types", "Type de mouvement", "S_Type_Mouvement", "pivot", 8, 12, 4, 2),
             Widget("FroidStock", "Chaîne du froid", "S_Froid", "pivot", 8, 14, 4, 2),
+        ])
+
+    ff = [(GROUPEMENT_F, "Groupement"), (REGION_F, "Région")]
+    dashboards["Fonds"] = dashboard(
+        "Fonds", "PHARMA : fonds disponibles (budgets annuels)",
+        "Budget global annuel de chaque client / filiale : engagé, reste disponible et % consommé (cube PharmaFonds, mis à jour à chaque commande acceptée par le contrôle de fonds).", [
+            Widget("Groupements", "Budget, engagé et reste par groupement", "F_Groupements", "pivot", 0, 0, 7, 4, filters=ff),
+            Widget("PctGroupement", "Budget consommé par groupement (%)", "F_Pct_Groupement", "bar", 7, 0, 5, 4),
+            Widget("ResteGroupement", "Reste disponible par groupement (€)", "F_Reste_Groupement", "column", 0, 4, 6, 4),
+            Widget("ResteRegion", "Reste disponible par région (€)", "F_Reste_Region", "bar", 6, 4, 6, 4),
+            Widget("Critiques", "15 clients au budget le plus consommé", "F_Clients_Critiques", "pivot", 0, 8, 12, 6),
+        ])
+    fr = [(GROUPEMENT_F, "Groupement"), (MOTIF, "Motif"), (ETAPE, "Application")]
+    dashboards["Rejets"] = dashboard(
+        "Rejets", "PHARMA : commandes rejetées (contrôle de fonds)",
+        "Commandes rejetées par le processus BPL de contrôle de fonds (applications financières simulées) : par motif, application, groupement et jour (cube PharmaControles).", [
+            Widget("Motifs", "Commandes rejetées par motif", "C_Motifs", "column", 0, 0, 6, 4, filters=fr),
+            Widget("Applications", "Rejets par application financière", "C_Applications", "bar", 6, 0, 6, 4),
+            Widget("EvolutionRejets", "Rejets par jour, 30 derniers jours", "C_Evolution_Jour", "line", 0, 4, 8, 4),
+            Widget("Decisions", "Commandes contrôlées", "C_Decisions", "pivot", 8, 4, 4, 4),
+            Widget("RejetsGroupement", "Rejets par groupement", "C_Groupements", "column", 0, 8, 5, 4),
+            Widget("TopRejets", "15 clients avec le plus de rejets", "C_Top_Pharmacies", "pivot", 5, 8, 7, 6),
         ])
 
     for name, xml in pivots.items():

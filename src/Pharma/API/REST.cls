@@ -98,7 +98,7 @@ XData Spec [ MimeType = application/json ]
         "example": { "pharmacie": 1, "canal": "Portail", "lignes": [ { "produit": 4, "quantite": 3 }, { "produit": 5, "quantite": 2 } ] } } } },
       "responses": { "202": { "description": "Commande complexe : en attente de validation humaine (workflow). La réponse donne les motifs, le numéro de session et le lien vers la trace visuelle." },
         "201": { "description": "Commande créée", "content": { "application/json": { "schema": { "type": "object", "properties": { "commande": { "type": "integer" }, "lignes": { "type": "integer" }, "statut": { "type": "string", "example": "Reçue" } } } } } },
-        "400": { "$ref": "#/components/responses/Erreur" }, "422": { "$ref": "#/components/responses/Erreur" }, "503": { "$ref": "#/components/responses/Erreur" } } } },
+        "400": { "$ref": "#/components/responses/Erreur" }, "422": { "description": "Aucune ligne servie (ruptures), ou commande REJETÉE par le contrôle de fonds (processus BPL Pharma.BPL.ControleFonds : compte suspendu, plafond par commande, budget annuel insuffisant, trésorerie de l'année non garantie). Le corps porte statut, erreur, motif, application et resteBudget.", "content": { "application/json": { "schema": { "type": "object", "properties": { "statut": { "type": "string", "example": "Rejetée" }, "erreur": { "type": "string" }, "motif": { "type": "string", "example": "BUDGET_ANNUEL" }, "application": { "type": "string", "example": "Budget global" }, "montantEstime": { "type": "number" }, "resteBudget": { "type": "number" } } } } } }, "503": { "$ref": "#/components/responses/Erreur" } } } },
     "/validations": { "get": { "tags": ["Validation"], "summary": "Liste de travail des commandes à valider (workflow humain)",
       "description": "Tâches du rôle « Validation commandes » (EnsLib.Workflow). Chaque tâche porte le détail de la commande, les motifs de validation et le lien vers la trace visuelle de la session.",
       "parameters": [ { "name": "etat", "in": "query", "schema": { "type": "string", "enum": ["actives", "terminees"], "default": "actives" } } ],
@@ -283,7 +283,7 @@ ClassMethod PivotMdx() As %Status
 	}
 	If tBody="" Quit ..Erreur(..#HTTP400BADREQUEST,"Corps JSON invalide")
 	Set tCube=tBody.cube
-	If '$LISTFIND($LISTBUILD("PharmaVentes","PharmaStocks"),tCube) Quit ..Erreur(..#HTTP400BADREQUEST,"Cube inconnu")
+	If '$LISTFIND($LISTBUILD("PharmaVentes","PharmaStocks","PharmaFonds","PharmaControles"),tCube) Quit ..Erreur(..#HTTP400BADREQUEST,"Cube inconnu")
 	If $EXTRACT(tBody.mesure,1,12)'="[Measures].[" Quit ..Erreur(..#HTTP400BADREQUEST,"Mesure invalide")
 	Set tNom="Q_"_$ZCRC(tBody.%ToJSON(),7)
 	Set tFull="Pharma/Questions/"_tNom_".pivot"
@@ -342,7 +342,7 @@ ClassMethod MdxSql() As %Status
 	}
 	If tBody="" Quit ..Erreur(..#HTTP400BADREQUEST,"Corps JSON invalide")
 	Set tCube=tBody.cube,tMdx=tBody.mdx
-	If '$LISTFIND($LISTBUILD("PharmaVentes","PharmaStocks"),tCube) Quit ..Erreur(..#HTTP400BADREQUEST,"Cube inconnu")
+	If '$LISTFIND($LISTBUILD("PharmaVentes","PharmaStocks","PharmaFonds","PharmaControles"),tCube) Quit ..Erreur(..#HTTP400BADREQUEST,"Cube inconnu")
 	If $ZCONVERT($EXTRACT($ZSTRIP(tMdx,"<W"),1,6),"U")'="SELECT" Quit ..Erreur(..#HTTP400BADREQUEST,"Seules les requêtes SELECT sont acceptées")
 	Set tSchema="Pharma_Cube_"_$EXTRACT(tCube,6,*)
 	Do $SYSTEM.SQL.PurgeForTable(tSchema_".Fact")
@@ -409,6 +409,7 @@ ClassMethod PasserCommande() As %Status
 	If tObj.ok,tObj.enValidation {
 		Quit ..Reponse({"statut":"En validation","circuit":(tObj.circuit),"niveaux":(tObj.niveaux),"montantEstime":(tObj.montant),"motifs":(tObj.motifs),"session":(tObj.session),"traceUrl":("/csp/healthshare/pharma/EnsPortal.VisualTrace.zen?SESSIONID="_tObj.session),"suivi":("/pharma/api/validations")},"202 Accepted")
 	}
+	If tObj.rejetee Quit ..Reponse({"statut":"Rejetée","erreur":("Commande rejetée : "_tObj.motifLibelle),"motif":(tObj.motif),"application":(tObj.etape),"montantEstime":(tObj.montant),"resteBudget":(tObj.reste)},"422 Unprocessable Entity")
 	If 'tObj.ok Quit ..Erreur("422 Unprocessable Entity",$SELECT(tObj.%IsDefined("erreur"):tObj.erreur,1:"Aucune ligne n'a pu être servie (ruptures)"))
 	Quit ..Reponse({"commande":(tObj.commande),"lignes":(tObj.lignes),"statut":"Reçue"},..#HTTP201CREATED)
 }
@@ -624,7 +625,7 @@ ClassMethod Slicer(pJSON As %String, Output pErr As %String) As %String [ Privat
 /// GET /explorer : mesures par membres d'un niveau (dim vide : total), filtrées par les sélections des autres graphiques ; tri décroissant sur la première mesure sauf pour les axes temporels.
 ClassMethod Explorer() As %Status
 {
-	Set tCube=$CASE($GET(%request.Data("cube",1),"ventes"),"stocks":"PharmaStocks",:"PharmaVentes")
+	Set tCube=$CASE($GET(%request.Data("cube",1),"ventes"),"stocks":"PharmaStocks","fonds":"PharmaFonds","controles":"PharmaControles",:"PharmaVentes")
 	Set tDim=$GET(%request.Data("dim",1)),tHier=$GET(%request.Data("hier",1),"H1"),tNiv=$GET(%request.Data("niveau",1))
 	Set tMes=$GET(%request.Data("mesures",1),"CA"),tTop=+$GET(%request.Data("top",1)),tTri=$GET(%request.Data("tri",1),"valeur"),tQueue=+$GET(%request.Data("queue",1))
 	Set tM="",tOk=1
@@ -662,7 +663,7 @@ ClassMethod Explorer() As %Status
 /// GET /explorer-listing : lignes des tables sources (listing « Détail » du cube) pour les filtres courants, les plus récentes d'abord.
 ClassMethod ExplorerListing() As %Status
 {
-	Set tCube=$CASE($GET(%request.Data("cube",1),"ventes"),"stocks":"PharmaStocks",:"PharmaVentes")
+	Set tCube=$CASE($GET(%request.Data("cube",1),"ventes"),"stocks":"PharmaStocks","fonds":"PharmaFonds","controles":"PharmaControles",:"PharmaVentes")
 	Set tMax=+$GET(%request.Data("max",1),100) If (tMax<1)||(tMax>500) Set tMax=100
 	Set tSl=..Slicer($GET(%request.Data("filtres",1)),.tErr)
 	If tErr'="" Quit ..Reponse({"erreur":(tErr)},..#HTTP400BADREQUEST)
@@ -679,7 +680,7 @@ ClassMethod ExplorerListing() As %Status
 		If tLignes.%Size()>=tMax Quit
 	}
 	Set tTot=""
-	Set tMes=$SELECT(tCube="PharmaVentes":"Lignes",1:"%COUNT")
+	Set tMes=$CASE(tCube,"PharmaVentes":"Lignes","PharmaFonds":"Comptes","PharmaControles":"Controles",:"%COUNT")
 	Set tR2=##class(%DeepSee.ResultSet).%New()
 	If $$$ISOK(tR2.%PrepareMDX("SELECT [Measures].["_tMes_"] ON 0 FROM ["_tCube_"]"_tSl)),$$$ISOK(tR2.%Execute()) Set tTot=+tR2.%GetOrdinalValue(1,1)
 	Quit ..Reponse({"colonnes":(tCols),"lignes":(tLignes),"total":(tTot),"max":(tMax)})

@@ -10,6 +10,7 @@
 #   1b. DSW + MDX2JSON, pivots et tableaux de bord
 #   2. sécurité et workflow : rôle IRIS PharmaValideur, comptes valideurs, rôles de workflow (Pharma.Setup:Workflow), tâche de purge des messages à 180 jours (Pharma.Setup:PurgeTask)
 #   3. données synthétiques et construction des cubes PharmaVentes et PharmaStocks (Pharma.Seed:Run), seulement si les tables sont vides
+#   3b. contrôle de fonds : classes Pharma.Fin, cubes PharmaFonds / PharmaControles, budgets annuels (Pharma.Fin.Setup:Installer), BPL Pharma.BPL.ControleFonds
 #   4. flux pyprod : hôtes (PharmaFlux.py) et production (PharmaProduction.py) + liens de la page « Production Configuration »
 #   5. démarrage automatique de la production PharmaFlux.PharmaProduction (et démarrage maintenant)
 set -u
@@ -82,6 +83,27 @@ set sc=##class(%DeepSee.Utils).%BuildCube("$cube",1,0) write "$cube : ",\$select
 OS
     fi
   done
+fi
+
+# --- 3b. contrôle de fonds (idempotent) : classes, puis budgets annuels et cubes si aucun budget n'existe
+if need PHARMA "$(classexists Pharma.Fin.Budget)&&$(classexists Pharma.Cube.Fonds)&&$(classexists Pharma.BPL.ControleFonds)"; then
+  log "3b. classes du contrôle de fonds"
+  os PHARMA <<'OS'
+set sc=$system.OBJ.Import("/src/Pharma/Fin","ck/recursive") write "Pharma.Fin : ",$select(sc:"OK",1:$system.Status.GetErrorText(sc)),!
+set sc=$system.OBJ.Load("/src/Pharma/Cube/Fonds.cls","ck") write "Cube Fonds : ",$select(sc:"OK",1:$system.Status.GetErrorText(sc)),!
+set sc=$system.OBJ.Load("/src/Pharma/Cube/Controles.cls","ck") write "Cube Controles : ",$select(sc:"OK",1:$system.Status.GetErrorText(sc)),!
+set sc=$system.OBJ.Load("/src/Pharma/CubeSync.cls","ck")
+set sc=$system.OBJ.Load("/src/Pharma/API/REST.cls","ck") write "REST : ",$select(sc:"OK",1:$system.Status.GetErrorText(sc)),!
+set sc=$system.OBJ.Load("/src/Pharma/BPL/ControleFonds.cls","ck") write "BPL ControleFonds : ",$select(sc:"OK",1:$system.Status.GetErrorText(sc)),!
+set sc=$system.OBJ.Import("/src/Pharma/Analytics","ck") write "Pivots et tableaux de bord : ",$select(sc:"OK",1:$system.Status.GetErrorText(sc)),!
+OS
+fi
+nb="$(qsql PHARMA "SELECT COUNT(*) FROM Pharma_Fin.Budget")"
+if [ "${nb:-0}" = 0 ]; then
+  log "3b. budgets annuels et cubes PharmaFonds / PharmaControles"
+  os PHARMA <<'OS'
+set sc=##class(Pharma.Fin.Setup).Installer() write "Pharma.Fin.Setup:Installer : ",$select(sc:"OK",1:$system.Status.GetErrorText(sc)),!
+OS
 fi
 
 # --- 4. flux pyprod
