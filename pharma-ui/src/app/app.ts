@@ -29,6 +29,7 @@ import { L, LANG, T, setLang } from './i18n';
           <div class="row"><b>{{ L('Simulateur', 'Simulator') }}</b>
             <button class="sw" [class.on]="sim()?.actif" (click)="basculer()" [title]="L('Activer / arrêter tous les messages aléatoires', 'Start / stop all random messages')"><span></span></button></div>
           <small>{{ sim()?.actif ? L('Actif : max 1 message / 15 s, 1 workflow / 15 min', 'Running: max 1 message / 15 s, 1 workflow / 15 min') : L('Arrêté : aucun message généré', 'Stopped: no message generated') }}</small>
+          <label class="byp" [title]="L('Le contrôle de fonds accepte toutes les commandes (aucun budget engagé) : tous les scénarios de démo aboutissent', 'Funds control accepts every order (no budget committed): all demo scenarios succeed')"><input type="checkbox" [checked]="sim()?.contournerFonds" (change)="contourner($any($event.target).checked)"> {{ L('Contourner la dotation globale', 'Bypass the global allocation') }}</label>
           @if (sim()?.actif && (sim()?.prochainWorkflowDans ?? 0) > 0) { <small>{{ L('Prochain workflow possible dans', 'Next workflow possible in') }} {{ minutes() }} min</small> }
         </div>
         <div class="foot">
@@ -52,7 +53,7 @@ import { L, LANG, T, setLang } from './i18n';
     nav { display: grid; gap: .2rem; }
     nav a { color: #cfe0ff; text-decoration: none; padding: .6rem .8rem; border-radius: 10px; display: flex; gap: .7rem; align-items: center; font-weight: 500; }
     nav a i { font-style: normal; width: 1.4rem; text-align: center; } nav a:hover { background: #ffffff14; } nav a.on { background: #ffffff26; color: #fff; font-weight: 700; box-shadow: inset 3px 0 0 #36b37e; }
-    .sim { margin-top: 1.4rem; background: #ffffff14; border-radius: 12px; padding: .8rem; display: grid; gap: .4rem; } .sim small { opacity: .8; line-height: 1.3; }
+    .sim { margin-top: 1.4rem; background: #ffffff14; border-radius: 12px; padding: .8rem; display: grid; gap: .4rem; } .sim small { opacity: .8; line-height: 1.3; } .byp { font-size: .78rem; opacity: .9; display: flex; gap: .4rem; align-items: center; cursor: pointer; }
     .row { display: flex; justify-content: space-between; align-items: center; color: #fff; }
     .sw { width: 46px; height: 26px; border-radius: 20px; background: #6b7a90; padding: 3px; position: relative; transition: .2s; } .sw span { display: block; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: .2s; }
     .sw.on { background: #36b37e; } .sw.on span { transform: translateX(20px); }
@@ -90,6 +91,7 @@ export class App implements OnInit, OnDestroy {
   ngOnDestroy() { clearInterval(this.timer); }
   private rafraichir() { if (this.auth.token()) this.api.simulation().subscribe({ next: s => this.sim.set(s), error: () => {} }); }
   minutes() { return Math.ceil((this.sim()?.prochainWorkflowDans ?? 0) / 60); }
+  contourner(v: boolean) { this.api.contournerFonds(v).subscribe(s => this.sim.set(s)); }
   basculer() { this.api.piloterSimulation(!this.sim()?.actif).subscribe(s => this.sim.set(s)); }
   switchTo(user: string) { this.auth.login(user, DEMO_PASSWORD); this.router.navigateByUrl('/worklist').then(() => location.reload()); }
   logout() { this.auth.logout(); this.sim.set(null); this.router.navigateByUrl('/login'); }

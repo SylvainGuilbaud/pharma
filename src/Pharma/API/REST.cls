@@ -740,17 +740,18 @@ ClassMethod Simulation() As %Status
 	Quit ..Reponse(..EtatSimulation())
 }
 
-/// POST /simulation {"actif": true|false} : active ou arrête la génération de tous les messages simulés (commandes, logistique, réceptions, workflow).
+/// POST /simulation {"actif": true|false, "contournerFonds": true|false} (contournerFonds : le contrôle de fonds accepte tout, pour que tous les scénarios aboutissent) : active ou arrête la génération de tous les messages simulés (commandes, logistique, réceptions, workflow).
 ClassMethod PiloterSimulation() As %Status
 {
 	Set tBody={}.%FromJSON(%request.Content)
-	If tBody.actif { Do ##class(Pharma.Sim.Control).Demarrer() } Else { Do ##class(Pharma.Sim.Control).Arreter() }
+	If tBody.%IsDefined("actif") { If tBody.actif { Do ##class(Pharma.Sim.Control).Demarrer() } Else { Do ##class(Pharma.Sim.Control).Arreter() } }
+	If tBody.%IsDefined("contournerFonds") Do ##class(Pharma.Sim.Control).ContournerFonds(''tBody.contournerFonds)
 	Quit ..Reponse(..EtatSimulation())
 }
 
 ClassMethod EtatSimulation() As %DynamicObject [ Private ]
 {
-	Set tObj={"actif":(''##class(Pharma.Sim.Control).Actif()),"intervalleMessageSecondes":(##class(Pharma.Sim.Control).#INTERVALLEMESSAGE),"intervalleCommandeSecondes":(##class(Pharma.Sim.Control).#INTERVALLECOMMANDE),"intervalleWorkflowSecondes":(##class(Pharma.Sim.Control).#INTERVALLEWORKFLOW)}
+	Set tObj={"actif":(''##class(Pharma.Sim.Control).Actif()),"intervalleMessageSecondes":(##class(Pharma.Sim.Control).#INTERVALLEMESSAGE),"intervalleCommandeSecondes":(##class(Pharma.Sim.Control).#INTERVALLECOMMANDE),"intervalleWorkflowSecondes":(##class(Pharma.Sim.Control).#INTERVALLEWORKFLOW),"contournerFonds":(''##class(Pharma.Sim.Control).FondsContournes())}
 	Set tObj.commandes=+$GET(^Pharma.Sim("Stats","Commandes"))
 	Set tObj.workflows=+$GET(^Pharma.Sim("Stats","Workflows"))
 	Set tD=+$GET(^Pharma.Sim("Dernier","workflow"))

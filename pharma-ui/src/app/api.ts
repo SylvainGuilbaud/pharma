@@ -25,7 +25,7 @@ export interface ReponseCommande {
 }
 
 export interface Analytique { colonnes: string[]; lignes: { libelle: string; valeurs: number[] }[]; /** requête MDX (cube) ou SQL (état opérationnel) exécutée par l'API */ mdx?: string; sql?: string; }
-export interface Simulation { actif: number; intervalleMessageSecondes: number; intervalleCommandeSecondes?: number; intervalleWorkflowSecondes: number; commandes: number; workflows: number; prochainWorkflowDans: number; }
+export interface Simulation { actif: number; intervalleMessageSecondes: number; intervalleCommandeSecondes?: number; intervalleWorkflowSecondes: number; commandes: number; workflows: number; prochainWorkflowDans: number; contournerFonds?: boolean; }
 
 export interface Membre { libelle: string; cle: string; valeurs: number[]; }
 export interface Exploration { colonnes: string[]; lignes: Membre[]; mdx?: string; }
@@ -50,6 +50,7 @@ export class Api {
   analytics(requete: string) { return this.http.get<Analytique>(`${BASE}/analytics/${requete}`); }
   simulation() { return this.http.get<Simulation>(`${BASE}/simulation`); }
   piloterSimulation(actif: boolean) { return this.http.post<Simulation>(`${BASE}/simulation`, { actif }); }
+  contournerFonds(contournerFonds: boolean) { return this.http.post<Simulation>(`${BASE}/simulation`, { contournerFonds }); }
   explorer(p: { cube: string; dim?: string; hier?: string; niveau?: string; mesures: string[]; filtres: FiltreMdx[]; top?: number; tri?: string; queue?: number }) {
     let q = new HttpParams().set('cube', p.cube).set('mesures', p.mesures.join(',')).set('filtres', JSON.stringify(p.filtres)).set('tri', p.tri ?? 'valeur');
     if (p.dim) q = q.set('dim', p.dim).set('hier', p.hier ?? 'H1').set('niveau', p.niveau ?? '');

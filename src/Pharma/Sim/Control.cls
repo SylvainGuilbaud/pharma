@@ -28,6 +28,18 @@ ClassMethod Actif() As %Boolean
 	Quit +$GET(^Pharma.Sim("Actif"),1)
 }
 
+/// Contournement de la dotation globale : si activé, le contrôle de fonds (BPL Pharma.BPL.ControleFonds) accepte toutes les commandes sans engager de budget,
+/// pour que tous les scénarios de démonstration aboutissent même quand le budget annuel est épuisé. Désactivé par défaut.
+ClassMethod FondsContournes() As %Boolean
+{
+	Quit +$GET(^Pharma.Sim("ContournerFonds"),0)
+}
+
+ClassMethod ContournerFonds(pOui As %Boolean = 1)
+{
+	Set ^Pharma.Sim("ContournerFonds")=+pOui
+}
+
 ClassMethod Demarrer()
 {
 	Set ^Pharma.Sim("Actif")=1

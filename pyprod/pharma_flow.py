@@ -156,6 +156,9 @@ def controler_fonds(host, cible, pharmacie, canal, montant):
     """Soumet la commande au processus BPL de contrôle de fonds (Pharma.BPL.ControleFonds : applications financières simulées, budget global annuel).
     Renvoie (acceptée, détail) ; le détail porte motif, motifLibelle, etape et reste (reste du budget annuel). Une commande rejetée n'est PAS enregistrée.
     Si le contrôle lui-même échoue (erreur technique), la commande est rejetée : on n'engage jamais de fonds sans contrôle."""
+    if int(_iris().cls("Pharma.Sim.Control").FondsContournes() or 0):
+        # option de la simulation « contourner la dotation globale » : aucun contrôle, aucun budget engagé (tous les scénarios de démo aboutissent)
+        return True, {"motif": "", "motifLibelle": "", "etape": "", "reste": 0.0}
     req = _iris().cls("Pharma.Fin.Req")._New()
     req.Pharmacie = int(pharmacie)
     req.Canal = canal
