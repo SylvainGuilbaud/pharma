@@ -1,0 +1,207 @@
+## SalesOrderCube <cube xmlns="http://www.intersystems.com/deepsee" name="SalesOrderCube"
+<dimension name="orderStatus" hasAll="false" allCaption="All orderStatus" allDi
+<level name="orderStatus" sourceExpression="$Select(%source.orderStatus=&quot;C
+<dimension name="salesRegion" hasAll="false" allCaption="All salesRegion" allDi
+<level name="salesRegion" sourceProperty="salesRegion" list="false" nullReplace
+<dimension name="orderPlacedDate" hasAll="false" allCaption="All orde
+<level name="Year" timeFunction="Year" list="false" useDisplayValue="
+<level name="Quarter" timeFunction="QuarterYear" list="false" u
+<level name="Month" timeFunction="MonthYear" list="false" useDispla
+<dimension name="customer" hasAll="false" allCaption="All customerId" allDisplayName="customerId" type="data" 
+<level name="country" sourceExpression="##class(SC.Core.Util.CubeUtil).
+<level name="name" sourceExpression="##class(SC.Core.Util.CubeUtil).getCustom
+<dimension name="latestShipVsCommitted" hasAll="false
+<level name="status" sour
+<dimension name="openQuantity" hasAll="false" allCaption="All openQuantity" a
+<level name="quantityStatus" sourceExpression="##class(SC.Core.Util.CubeU
+<dimension name="latestDeliveryVsCommitted" has
+<level name="status" sourceExpression="##class(
+<dimension name="latestDeliveryVsRequested" has
+<level name="status" sourceExpression="##class(
+<measure name="totalOrderValue" sourceProperty="orderValue" aggregate
+<measure name="averageOrderValue" sourceProperty="orderValue" agg
+<measure name="maxOrderValue" sourceProperty="orderValue" aggrega
+## SalesOrderLineCube <cube xmlns="http://www.intersystems.com/deepsee" name="SalesOrderLineCube" 
+<dimension name="lineType" hasAll="false" allCaption="All type" allDisplayName="type"
+<level name="lineType" sourceProperty="type" list="false" useDisplayValue="true" useA
+<dimension name="lineStatus" hasAll="false" allCaption="All status" allDisplayNam
+<level name="lineStatus" sourceProperty="status" list="false" useDisplayValue="tr
+<dimension name="productBrand" hasAll="false" allCaption="All productId" allD
+<level name="productBrand" sourceExpression="##class(SC.Core.Util.CubeUtil).g
+<level name="productName" sourceExpression="##class(SC.Core.Util.CubeUtil).getP
+<dimension name="productFamily" hasAll="false" allCaption="All productId" a
+<level name="productFamily" sourceExpression="##class(SC.Core.Util.CubeUtil
+<level name="productName" sourceExpression="##class(SC.Core.Util.CubeUtil).getP
+<dimension name="productCategory" hasAll="false" allCaption="All produc
+<level name="productCategory" sourceExpression="##class(SC.Core.Util.Cu
+<level name="productName" sourceExpression="##class(SC.Core.Util.CubeUtil).getP
+<dimension name="productClass" hasAll="false" allCaption="All productId" allD
+<level name="productClass" sourceExpression="##class(SC.Core.Util.CubeUtil).g
+<level name="productName" sourceExpression="##class(SC.Core.Util.CubeUtil).getP
+<dimension name="customer" hasAll="false" allCaption="All salesOrderId" allDisplayName=
+<level name="country" sourceExpression="##class(SC.Core.Util.CubeUtil).
+<level name="name" sourceExpression="##class(SC.Core.Util.CubeUtil).getOrderC
+<measure name="lineValue" sourceProperty="value" aggregate="SUM" type="
+<measure name="quantity" sourceProperty="quantity" aggregate="SUM" type="number" hidden
+## SalesShipmentCube <cube xmlns="http://www.intersystems.com/deepsee" name="SalesShipmentCube" description="Cube class for sales shipments
+<dimension name="carrier" hasAll="false" allCaption="All carrierId" allDisplayName="carri
+<level name="name" sourceExpression="##class(SC.Core.Util.CubeUtil).getCarrierN
+<dimension name="customer" hasAll="false" allCaption="All customerID" allDisplayName="c
+<level name="country" sourceExpression="##class(SC.Core.Util.CubeUtil).
+<level name="name" sourceExpression="##class(SC.Core.Util.CubeUtil).getCustom
+<dimension name="status" hasAll="false" allCaption="All status" allDisplayName="status" type="data" showHierarchies="d
+<level name="status" sourceProperty="status" list="false" nullReplacement="Unknown" useDisplayValue="true" useAsFilter="true" hidden=
+<dimension name="actualVsCommittedDelivery" disab
+<level name="status" sourceExpression="##class(SC.Core.Util.CubeUtil).get
+<dimension name="transportMode" hasAll="false" allCaption="All tr
+<level name="mode" sourceProperty="transportMode" list="false" nu
+<dimension name="estimatedVsCommittedDelivery" description="Estimated vs Committed Time Of Arriva
+<level name="status" sourceExpression="##class(SC.Core.Util.CubeUtil).get
+<dimension name="actualVsRequestedDelivery" disabl
+<level name="status" sourceExpression="##class(SC.Core.Util.CubeUtil).get
+<dimension name="predictedVsCommittedDelivery" description="Predicted vs Committed Time Of Arriva
+<level name="status" sourceExpression="##class(SC.Core.Util.CubeUtil).get
+<dimension name="actualShipDate" hasAll="false" allCaption="All actualS
+<level name="year" timeFunction="Year" list="false" useDisplayValue="true" useAsFilter="tr
+<level name="quarter" timeFunction="QuarterYear" list="false" useDisplayValue="true"
+<level name="month" timeFunction="MonthYear" list="false" useDisplayValue="true" useAsFi
+<dimension name="actualTimeOfArrival" hasAll="false" allCap
+<level name="value" sourceProperty="actualTimeOfArrival" li
+<dimension name="shipFromLocation" hasAll="false" allCaption="All o
+<level name="country" sourceExpression="##class(SC.Core.Util.CubeUtil).getLocat
+<level name="state" sourceExpression="##class(SC.Core.Util.CubeUtil).getLocationSta
+<dimension name="shipToLocation" hasAll="false" allCaption="All destina
+<level name="country" sourceExpression="##class(SC.Core.Util.CubeUtil).getLocatio
+<level name="state" sourceExpression="##class(SC.Core.Util.CubeUtil).getLocationState
+<dimension name="estimatedVsRequestedDelivery" description="Estimated vs Requested Time Of Arriva
+<level name="status" sourceExpression="##class(SC.Core.Util.CubeUtil).get
+<dimension name="predictedVsRequestedDelivery" description="Predicted vs Requested Time Of Arriv
+<level name="status" sourceExpression="##class(SC.Core.Util.CubeUtil).get
+## SupplyShipmentCube <cube xmlns="http://www.intersystems.com/deepsee" name="SupplyShipmentCube" description="Embedded cube for supply shi
+<dimension name="carrier" hasAll="false" allCaption="All carrierId" allDisplayName="carrierId" type="data" calendar="gregorian" iKnow
+<level name="name" sourceExpression="##class(SC.Core.Util.CubeUtil).getCarrierN
+<dimension name="supplier" hasAll="false" allCaption="All supplierId" allDisplayName="supplierId" type="data" calendar="gregorian" iK
+<level name="country" sourceExpression="##class(SC.Core.Util.CubeUtil).
+<level name="name" sourceExpression="##class(SC.Core.Util.CubeUtil).getSuppli
+<dimension name="status" hasAll="false" allCaption="All status" allDisplayName="status" type="data" showHierarchies="d
+<level name="status" sourceProperty="status" list="false" nullReplacement="Unknown" useDisplayValue="true" useAsFilter="true" hidden=
+<dimension name="transportMode" hasAll="false" allCaption="All transportMode" allDisplayName="transportMode" type="data" hidden="fals
+<level name="mode" sourceProperty="transportMode" list="false" nu
+<dimension name="actualShipDate" hasAll="false" allCaption="All actualShipDate" allDisplayName="actualShipDate" sourceProperty="actua
+<level name="year" timeFunction="Year" list="false" useDisplayValue="true" useAsFilte
+<level name="quarter" timeFunction="QuarterYear" list="false" useDisplayValue="
+<level name="month" timeFunction="MonthYear" list="false" useDisplayValue="true" us
+<dimension name="actualTimeOfArrival"
+<level name="value" sourceProperty="actualTimeOfArrival" li
+<dimension name="shipFromLocation" hasAll="false" allCaption="All o
+<level name="country" sourceExpression="##class(SC.Core.Util.CubeUtil
+<level name="state" sourceExpression="##class(SC.Core.Util.CubeUtil).getL
+<dimension name="shipToLocation" hasAll="false" allCaption="All destina
+<level name="country" sourceExpression="##class(SC.Core.Util.CubeUtil).ge
+<level name="state" sourceExpression="##class(SC.Core.Util.CubeUtil).getLocat
+<dimension name="actualVsCommittedDelivery" disabl
+<level name="status" sourceExpression="##class(SC.Core.Util.CubeUtil).getHoursLateWithDefaultActual(%source.committedTimeOfArrival,%s
+<dimension name="actualVsRequestedDelivery" disabl
+<level name="status" sourceExpression="##class(SC.Core.Util.CubeUtil).getHoursLateWithDefaultActual(%source.requestedTimeOfArrival,%s
+<dimension name="estimatedVsCommittedDelivery" description="Estimated vs Committed Time Of Arriva
+<level name="status" sourceExpression="##class(SC.Core.Util.CubeUtil).getHoursLate(%source.committedTimeOfArrival,%source.estimatedTi
+<dimension name="estimatedVsRequestedDelivery" description="Estimated vs Requested Time Of Arriva
+<level name="status" sourceExpression="##class(SC.Core.Util.CubeUtil).getHoursLate(%source.requestedTimeOfArrival,%source.estimatedTi
+<dimension name="predictedVsCommittedDelivery" description="Predicted vs Committed Time Of Arriva
+<level name="status" sourceExpression="##class(SC.Core.Util.CubeUtil).getHoursLate(%source.committedTimeOfArrival,%source.predictedTi
+<dimension name="predictedVsRequestedDelivery" description="Predicted vs Requested Time Of Arriv
+<level name="status" sourceExpression="##class(SC.Core.Util.CubeUtil).getHoursLate(%source.requestedTimeOfArrival,%source.predictedTi
+## ProductInventoryCube <cube xmlns="http://www.intersystems.com/deepsee" name="ProductInventoryCube" di
+<dimension name="productCategory" hasAll="false" al
+<level name="Category" sourceExpression="##class(SC.Core.Util.CubeUtil).getProd
+<level name="productId" sourceProperty="productId" list="false" useDisplayValue="true" useAsFilter="true" factNumber="
+<dimension name="productFamily" hasAll="false" allCapti
+<level name="Family" sourceExpression="##class(SC.Core.Util.CubeUtil).getProductFamily(%source.productId
+<level name="productId" sourceProperty="productId" list="false" useDisplayValue="true" useAsFilter="true" factNumber="
+<dimension name="productBrand" hasAll="false" allCaption=
+<level name="brand" sourceExpression="##class(SC.Core.Util.CubeUtil).getProdu
+<level name="productId" sourceProperty="productId" list="false" useDisplayValue="true" useAsFilter="true" factNumber="
+<dimension name="productClass" hasAll="false" allCaption=
+<level name="class" sourceExpression="##class(SC.Core.Util.CubeUtil).getProdu
+<level name="productId" sourceProperty="productId" list="false" useDisplayValue="true" useAsFilter="true" factNumber="
+<dimension name="expirationDateHierarchy" hasAll="fal
+<level name="year" timeFunction="Year" list="false" useDisplayValue="true
+<level name="month" timeFunction="MonthYear" list="false" useDisplayValue="true" useAsFilter="true" hi
+<dimension name="inventoryType" hasAll="false" allCaption="All inventoryTyp
+<level name="inventoryType" sourceProperty="inventoryType" list="false" useDisplayValue="true" useAsFilter="true" fact
+<dimension name="siteLocationHierarchy" hasAll="false" al
+<level name="country" sourceExpression="##class(SC.
+<level name="siteLocationId" sourceProperty="siteLocationId" list="fals
+<dimension name="inventoryStatus" hasAll="false" allCaption="All status
+<level name="status" sourceProperty="status" list="false" useDisplayVal
+<dimension name="expirationStatus" hasAll="false" allCaption="All exp
+<level name="status" sourceExpr
+<measure name="totalQuantity" sourceProperty="quantity" aggregate="SUM" typ
+<measure name="reservedQuantity" sourceProperty="quantityReserved" ag
+<measure name="availableQuantity" sourceExpression="%source.quantit
+<measure name="totalValue" sourceProperty="inventoryValue" ag
+## IssueCube <cube xmlns="http://www.intersystems.com/deepsee" name="IssueCube" abstract="false" 
+<dimension name="issueRegion" hasAll="false" allCaption="All issueRegion" allDi
+<level name="issueRegion" sourceProperty="issueRegion" list="false" useDisplayValue="true" useAsFilter="tr
+<dimension name="processName" hasAll="false" allCapt
+<level name="processName" sourceProperty="processName" list="false" useDisplayValue="true" useAsFilter="true" factNumb
+<dimension name="status" hasAll="false" allCaption="All status" allDispla
+<level name="status" sourceProperty="status" list="false" useDisplayValue="true" useAsFilter="true" factNumber="4">
+<dimension name="severity" hasAll="false" allCaption="All severity" allDisp
+<level name="severity" sourceProperty="severity" list="false" useDisplayValue="true" useAsFilter="true" factNumber="5"
+<dimension name="urgency" hasAll="false" allCaption="All urgency" allDisplayN
+<level name="urgency" sourceProperty="urgency" list="false" useDisplayValue="true" useAsFilter="true" factNumber="6">
+<dimension name="triggerObjectId" hasAll="false" allCaption="All triggerObjectId" allDisplayName="tri
+<level name="triggerObjectId" sourceProperty="triggerObjectId" list="false" useDisplayValue="true" useAsFilter="true" 
+<dimension name="triggerType" hasAll="false" allCaption="All triggerType" allDi
+<level name="triggerType" sourceProperty="triggerType" list="false" useDisplayValue="true" useAsFilter="true" factNumb
+<dimension name="issueCategory" hasAll="false" allCaption="All issueCategor
+<level name="issueCategory" sourceProperty="issueCategory" list="false" useDisplayValue="true" useAsFilter="true" fact
+<dimension name="resolutionType" hasAll="false" allCaption="All resolutio
+<level name="resolutionType" sourceProperty="resolutionType" list="false" useDisplayValue="true" useAsFilter="true" fa
+<dimension name="impactedObjectType" hasAll="false" allCaption="All impactedObjectType" allDisplay
+<level name="impactedObjectType" sourceProperty="impactedObjectType" list="false" useDisplayValue="true" useAsFilter="true" hidden="f
+<dimension name="recordCreatedTime" hasAll="false" allCaption="All recordCreatedTime" allDisplayName="recordCreatedTime" sourceProper
+<level name="Year" timeFunction="Year" list="false" useDisplayValue
+<level name="Month" timeFunction="MonthYear" list="false" useDisp
+<level name="Week" timeFunction="WeekYear" list="false" useDisplayV
+<dimension name="issueLocation" hasAll="false" allCaption="All source" allDisplayName="source" type="data" calendar="gregorian" iKnow
+<level name="country" sourceExpression="##class(SC.Core.Util.CubeUtil).
+<measure name="impactedValue" sourceExpression="##class(SC
+<measure name="averageOpenTime" sourceExpression
+## ConsolidatedInventoryCube <cube xmlns="http://www.intersystems.com/deepsee" name="ConsolidatedInventoryCube" abstract="
+<dimension name="quantityStatus" hasAll="false" allCaption="A
+<level name="status" sourceExpression="##class(SC.Core.Util.C
+<dimension name="productBrand" hasAll="false" allCaption=
+<level name="brand" sourceExpression="##class(SC.Core.Util.CubeUtil).getProdu
+<level name="productId" sourceProperty="productId" list="false" useDisplayValue="true" useAsFilter="true" factNumber="
+<dimension name="productCategory" hasAll="false" al
+<level name="category" sourceExpression="##class(SC.Core.Util.CubeUtil)
+<level name="productId" sourceProperty="productId" list="false" useDisplayValue="true" useAsFilter="true" factNumber="
+<dimension name="productFamily" hasAll="false" allCapti
+<level name="family" sourceExpression="##class(SC.Core.
+<level name="productId" sourceProperty="productId" list="false" useDisplayValue="true" useAsFilter="true" factNumber="
+<dimension name="productClass" hasAll="false" allCaption=
+<level name="class" sourceExpression="##class(SC.Core.Uti
+<level name="productId" sourceProperty="productId" list="false" useDisplayValue="true" useAsFilter="true" factNumber="
+<dimension name="locationHierarchy" hasAll="false" allCaption="All 
+<level name="country" sourceExpression="##class(SC.Core.Util.CubeUtil).
+<level name="locationId" sourceProperty="locationId" list="false" useDisplayValue="true" useAsFilter="true" factNumber
+## PredictedInventoryCube <cube xmlns="http://www.intersystems.com/deepsee" name="PredictedInventoryCube" abstract="false"
+<dimension name="quantityStatus" hasAll="false" allCaption="A
+<level name="status" sourceExpression="##class(SC.Core.Util.C
+<dimension name="productBrand" hasAll="false" allCaption=
+<level name="brand" sourceExpression="##class(SC.Core.Util.CubeUtil).getProdu
+<level name="productId" sourceProperty="productId" list="false" useDisplayValue="true" useAsFilter="true" factNumber="
+<dimension name="productCategory" hasAll="false" al
+<level name="category" sourceExpression="##class(SC.Core.Util.CubeUtil)
+<level name="productId" sourceProperty="productId" list="false" useDisplayValue="true" useAsFilter="true" factNumber="
+<dimension name="productFamily" hasAll="false" allCapti
+<level name="family" sourceExpression="##class(SC.Core.
+<level name="productId" sourceProperty="productId" list="false" useDisplayValue="true" useAsFilter="true" factNumber="
+<dimension name="productClass" hasAll="false" allCaption=
+<level name="class" sourceExpression="##class(SC.Core.Uti
+<level name="productId" sourceProperty="productId" list="false" useDisplayValue="true" useAsFilter="true" factNumber="
+<dimension name="locationHierarchy" hasAll="false" allCaption="All 
+<level name="country" sourceExpression="##class(SC.Core.Util.CubeUtil).
+<level name="locationId" sourceProperty="locationId" list="false" useDisplayValue="true" useAsFilter="true" factNumber

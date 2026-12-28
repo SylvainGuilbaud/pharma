@@ -27,7 +27,7 @@ def charge():
 
 
 def autoriser(type_="message"):
-    """Garde-fou commun (``Pharma.Sim.Control:Autoriser``) : simulation active, au plus 1 message / 5 s, au plus 1 message de workflow / 15 min."""
+    """Garde-fou commun (``Pharma.Sim.Control:Autoriser``) : simulation active, au plus 1 message / 15 s (commandes, logistique, réceptions, workflow), 1 message de workflow / 15 min."""
     return bool(int(_iris().cls("Pharma.Sim.Control").Autoriser(type_)))
 
 

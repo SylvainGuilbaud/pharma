@@ -13,8 +13,11 @@ Parameter DELAIEXPEDITION = 30;
 
 Parameter DELAILIVRAISON = 60;
 
-/// Écart minimal, en secondes, entre deux messages simulés (tous services confondus) : pas plus d'un message toutes les 5 secondes.
-Parameter INTERVALLEMESSAGE = 5;
+/// Écart minimal, en secondes, entre deux messages simulés (tous services confondus) : pas plus d'un message toutes les 15 secondes.
+Parameter INTERVALLEMESSAGE = 15;
+
+/// Écart minimal, en secondes, entre deux nouvelles commandes aléatoires (tous canaux confondus) : au plus une commande toutes les 15 secondes.
+Parameter INTERVALLECOMMANDE = 15;
 
 /// Écart minimal, en secondes, entre deux messages de workflow simulés : au plus un toutes les 15 minutes.
 Parameter INTERVALLEWORKFLOW = 900;
@@ -36,7 +39,7 @@ ClassMethod Arreter()
 }
 
 /// Garde-fou commun à tous les services simulés : renvoie 1 (et réserve le créneau) si la simulation est active et si le délai depuis le dernier message
-/// est écoulé. pType "message" : 5 s entre deux messages ; "workflow" : un message de workflow par quart d'heure (il compte aussi comme message).
+/// est écoulé. pType "message" : 15 s entre deux messages ; "commande" : une nouvelle commande aléatoire toutes les 15 s (comme tout message) ; "workflow" : un message de workflow par quart d'heure (il compte aussi comme message).
 ClassMethod Autoriser(pType As %String = "message") As %Boolean
 {
 	If '..Actif() Quit 0
@@ -45,13 +48,16 @@ ClassMethod Autoriser(pType As %String = "message") As %Boolean
 	If '$TEST Quit 0
 	Set tOk=0
 	If (tNow-$GET(^Pharma.Sim("Dernier","message"),0))>=..#INTERVALLEMESSAGE {
-		If (pType'="workflow")||((tNow-$GET(^Pharma.Sim("Dernier","workflow"),0))>=..#INTERVALLEWORKFLOW) {
+		If ((pType'="workflow")||((tNow-$GET(^Pharma.Sim("Dernier","workflow"),0))>=..#INTERVALLEWORKFLOW))&&((pType'="commande")||((tNow-$GET(^Pharma.Sim("Dernier","commande"),0))>=..#INTERVALLECOMMANDE)) {
 			Set ^Pharma.Sim("Dernier","message")=tNow
+			If pType="commande" Set ^Pharma.Sim("Dernier","commande")=tNow
 			If pType="workflow" Set ^Pharma.Sim("Dernier","workflow")=tNow
 			Set tOk=1
 		}
 	}
 	Lock -^Pharma.Sim("Garde")
+	// projection PHARMA -> Supply Chain Orchestrator (SC_Data.*) : au plus une fois toutes les 15 s, jamais bloquante
+	If tOk Do ##class(Pharma.SC.Projection).Declencher()
 	Quit tOk
 }
 
@@ -76,7 +82,7 @@ ClassMethod Inc(pNom As %String, pN As %Integer = 1)
 
 ClassMethod Status()
 {
-	Write "Simulation : ",$SELECT(..Actif():"active",1:"arrêtée"),"  (au plus 1 message / ",..#INTERVALLEMESSAGE," s, 1 workflow / ",..#INTERVALLEWORKFLOW," s)",!
+	Write "Simulation : ",$SELECT(..Actif():"active",1:"arrêtée"),"  (au plus 1 commande / ",..#INTERVALLECOMMANDE," s, 1 message / ",..#INTERVALLEMESSAGE," s, 1 workflow / ",..#INTERVALLEWORKFLOW," s)",!
 	Write "Charge : x",..Charge(),"  vitesse logistique : x",+$GET(^Pharma.Sim("Vitesse"),1),!
 	Write "Commandes créées : ",+$GET(^Pharma.Sim("Stats","Commandes")),"  statuts avancés : ",+$GET(^Pharma.Sim("Stats","Avances")),"  réceptions fournisseurs : ",+$GET(^Pharma.Sim("Stats","Receptions")),!
 }

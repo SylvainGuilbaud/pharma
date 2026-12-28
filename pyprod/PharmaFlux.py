@@ -86,8 +86,8 @@ class CommandeAdapter(InboundAdapter):
             n, self._reste = flow.nombre_a_emettre(self.cmd_per_min, secondes, self._reste)
             self._reste = min(self._reste, 1.0)
             for _ in range(n):
-                if not flow.autoriser("message"):
-                    break           # simulation arrêtée, ou pas plus d'un message toutes les 5 secondes
+                if not flow.autoriser("commande"):
+                    break           # simulation arrêtée, ou pas plus d'un message toutes les 15 secondes
                 pharmacie = flow.pharmacie_au_hasard()
                 if pharmacie is not None:
                     self.business_host_process_input({"pharmacie": pharmacie, "canal": self.canal})

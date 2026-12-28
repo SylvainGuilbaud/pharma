@@ -10,11 +10,12 @@ import { Retour } from '../retour';
 import { Carte } from './carte';
 import { Fonds } from './fonds';
 import { Indicateurs } from './indicateurs';
+import { SupplyChain } from './supplychain';
 import { Question } from './question';
 import { DetailPopup } from './detail-popup';
 import { vq } from './view';
 
-type Onglet = 'ventes' | 'stocks' | 'jour' | 'fonds' | 'indicateurs' | 'carte' | 'question';
+type Onglet = 'ventes' | 'stocks' | 'jour' | 'fonds' | 'indicateurs' | 'supplychain' | 'carte' | 'question';
 type Cube = 'PharmaVentes' | 'PharmaStocks' | 'PharmaFonds' | 'PharmaControles';
 /** Un panneau : une requête DeepSee (pivot enregistré ou MDX sur un cube) affichée en graphique ou en tableau. */
 interface Panneau {
@@ -83,6 +84,7 @@ const ONGLETS: Record<Onglet, { titre: string; kpis: Kpi[]; panneaux: Panneau[] 
     ],
   },
   indicateurs: { titre: L('Indicateurs', 'Indicators'), kpis: [], panneaux: [] },
+  supplychain: { titre: 'Supply Chain', kpis: [], panneaux: [] },
   carte: { titre: L('Carte', 'Map'), kpis: [], panneaux: [] },
   question: { titre: L('Question', 'Ask'), kpis: [], panneaux: [] },
   ventes: {
@@ -126,7 +128,7 @@ const ONGLETS: Record<Onglet, { titre: string; kpis: Kpi[]; panneaux: Panneau[] 
 /** Tableaux de bord de pilotage : toutes les données viennent de l'API REST DeepSee d'IRIS (/api/deepsee), par pivots enregistrés ou requêtes MDX sur les cubes. */
 @Component({
   selector: 'app-pilotage',
-  imports: [ChartCmp, RouterLink, Carte, DetailPopup, Question, Fonds, Indicateurs],
+  imports: [ChartCmp, RouterLink, Carte, DetailPopup, Question, Fonds, Indicateurs, SupplyChain],
   template: `
     <h1>🧭 {{ L('Pilotage', 'Steering') }}</h1>
     <p class="muted">{{ L("Tableaux de bord alimentés par l'API REST DeepSee d'IRIS : pivots enregistrés et requêtes MDX sur les cubes PharmaVentes et PharmaStocks (actualisation toutes les 10 s).",
@@ -137,6 +139,7 @@ const ONGLETS: Record<Onglet, { titre: string; kpis: Kpi[]; panneaux: Panneau[] 
     @if (onglet() === 'carte') { <app-carte (lien)="memoriser($event)" /> }
     @if (onglet() === 'question') { <app-question /> }
     @if (onglet() === 'indicateurs') { <app-indicateurs /> }
+    @if (onglet() === 'supplychain') { <app-supplychain /> }
     @if (fenetre(); as f) {
       <p class="fenetre">🕒 {{ L('Fenêtre temporelle', 'Time window') }} : <b>{{ f.deLib }} → {{ f.aLib }}</b> <span class="src">{{ L('appliquée aux autres panneaux et indicateurs', 'applied to the other panels and indicators') }}</span>
         <button class="sec mini" (click)="effacerFenetre()">✕ {{ L('Effacer', 'Clear') }}</button></p>
@@ -227,7 +230,7 @@ export class Pilotage implements OnInit, OnDestroy {
   private readonly router = inject(Router);
   protected readonly L = L; protected readonly vq = vq;
   protected readonly def = ONGLETS;
-  protected readonly onglets: Onglet[] = ['ventes', 'stocks', 'jour', 'fonds', 'indicateurs', 'carte', 'question'];
+  protected readonly onglets: Onglet[] = ['ventes', 'stocks', 'jour', 'fonds', 'indicateurs', 'supplychain', 'carte', 'question'];
   onglet = signal<Onglet>('ventes');
   donnees = signal<Record<string, Grille>>({});
   erreurs = signal<Record<string, string>>({});
@@ -310,7 +313,7 @@ export class Pilotage implements OnInit, OnDestroy {
       const res = await firstValueFrom(this.http.post<{ pivot: string }>('/pharma/api/pivot-mdx', { cube: dr.cube, titre, mesure: `[Measures].[${dr.mesures[0]}]`,
         mesures: dr.mesures.map((m, i) => ({ spec: `[Measures].[${m}]`, text: g?.colonnes[i] ?? m })), lignes: { spec: `[${ax.dim}].[${ax.hier}].[${ax.niveau}].Members` }, filtres }));
       this.memoriser();
-      this.router.navigate(['/view'], { queryParams: vq(`${GATEWAY}/csp/healthshare/pharma/_DeepSee.UI.Analyzer.zen?PIVOT=${res.pivot}.pivot&$NAMESPACE=PHARMA`, 'Analyzer · ' + titre) });
+      this.router.navigate(['/view'], { queryParams: vq(`${GATEWAY}/csp/pharma/_DeepSee.UI.Analyzer.zen?PIVOT=${res.pivot}.pivot&$NAMESPACE=PHARMA`, 'Analyzer · ' + titre) });
     } catch (e) { this.erreurs.update(m => ({ ...m, [p.id]: String((e as Error)?.message ?? e) })); }
   }
   /** Panneaux dont la requête MDX est affichée. */
@@ -325,7 +328,7 @@ export class Pilotage implements OnInit, OnDestroy {
     try {
       const res = await firstValueFrom(this.http.post<{ pivot: string }>('/pharma/api/pivot-mdx', { cube, titre: p.titre, mdx }));
       this.memoriser();
-      this.router.navigate(['/view'], { queryParams: vq(`${GATEWAY}/csp/healthshare/pharma/_DeepSee.UI.Analyzer.zen?PIVOT=${res.pivot}.pivot&$NAMESPACE=PHARMA`, 'Analyzer · ' + p.titre) });
+      this.router.navigate(['/view'], { queryParams: vq(`${GATEWAY}/csp/pharma/_DeepSee.UI.Analyzer.zen?PIVOT=${res.pivot}.pivot&$NAMESPACE=PHARMA`, 'Analyzer · ' + p.titre) });
     } catch (e) { this.erreurs.update(m2 => ({ ...m2, [p.id]: String((e as Error)?.message ?? e) })); }
   }
   /** Panneaux dont la liste des API REST consommées est affichée. */
@@ -415,13 +418,13 @@ export class Pilotage implements OnInit, OnDestroy {
   }
   isNum(v: unknown) { return typeof v === 'number'; }
   sessionCol(cols: string[], j: number) { return /^session/i.test(cols[j] ?? ''); }
-  trace(s: string | number) { return `${GATEWAY}/csp/healthshare/pharma/EnsPortal.VisualTrace.zen?SESSIONID=${s}&$NAMESPACE=PHARMA`; }
+  trace(s: string | number) { return `${GATEWAY}/csp/pharma/EnsPortal.VisualTrace.zen?SESSIONID=${s}&$NAMESPACE=PHARMA`; }
   private lancer(id: string, o: Observable<Grille>) {
     o.pipe(catchError(e => { this.erreurs.update(m => ({ ...m, [id]: String(e?.message ?? e) })); return of(null); }))
       .subscribe(g => { if (g) { this.donnees.update(m => ({ ...m, [id]: g })); this.erreurs.update(m => { const { [id]: _, ...r } = m; return r; }); } });
   }
 
-  analyzer(pivot: string) { return `${GATEWAY}/csp/healthshare/pharma/_DeepSee.UI.Analyzer.zen?PIVOT=Pharma/Pivots/${pivot}.pivot&$NAMESPACE=PHARMA`; }
+  analyzer(pivot: string) { return `${GATEWAY}/csp/pharma/_DeepSee.UI.Analyzer.zen?PIVOT=Pharma/Pivots/${pivot}.pivot&$NAMESPACE=PHARMA`; }
   nb(v: number | undefined) { return (v ?? 0).toLocaleString(LOCALE, { maximumFractionDigits: 2 }); }
   /** Cube interrogé par une requête MDX de KPI (« FROM [Cube] »). */
   cubeDe(mdx: string) { return /FROM \[(\w+)\]/.exec(mdx)?.[1] ?? ''; }

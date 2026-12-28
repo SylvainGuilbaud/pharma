@@ -1,11 +1,11 @@
-# Démonstration PHARMA autonome. Image communautaire irishealth-community (sans licence IRIS) ; ports, conteneurs, réseau et volumes distincts de ceux du dépôt « todo »
+# Démonstration PHARMA autonome. Image communautaire supplychainorchestrator-community (Supply Chain Orchestrator, IRIS 2026.1) (sans licence IRIS) ; ports, conteneurs, réseau et volumes distincts de ceux du dépôt « todo »
 # (todo : 41972, 8889, 8480, 8443, 4200-4204, 43000, 49090, 43100 ; conteneurs todo-* ; volumes todo_*).
 name: pharma
 
 services:
   # Le volume nommé est créé root ; IRIS tourne en irisowner (UID 51773)
   iris-init-perms:
-    image: containers.intersystems.com/intersystems/irishealth-community:latest-cd
+    image: containers.intersystems.com/intersystems/supplychainorchestrator-community:2026.1-1.7.3
     profiles: ["init"]   # jamais lancé par un simple `up` : passer par ./up.sh
     user: root
     entrypoint: ["sh", "-c", "chown -R 51773:51773 /iris /journal /journal2 /WIJ /databases"]
@@ -21,7 +21,7 @@ services:
   #   1. iris-merge.cpf (ISC_CPF_MERGE_FILE) -> bases PHARMA_DATA/PHARMA_CODE, namespace PHARMA, application /pharma/api, rôle et comptes valideurs
   #   2. --after start.sh -> scripts/bootstrap-pharma.sh (journal : /iris/bootstrap.log) : classes, DSW, données, cubes, flux pyprod, production
   iris:
-    image: containers.intersystems.com/intersystems/irishealth-community:latest-cd
+    image: containers.intersystems.com/intersystems/supplychainorchestrator-community:2026.1-1.7.3
     container_name: pharma-iris
     hostname: iris-pharma
     command: ["--after", "/merge/start.sh"]

@@ -265,7 +265,7 @@ export class Dashboard implements OnInit, OnDestroy {
     if (!cube) return;
     const res = await firstValueFrom(this.http.post<{ pivot: string }>('/pharma/api/pivot-mdx', { cube, titre, mdx }));
     this.retour.memoriser('Tableaux de bord › ' + this.profil().titre, { dashboard: { profil: this.profilId() } });
-    this.router.navigate(['/view'], { queryParams: vq(`${GATEWAY}/csp/healthshare/pharma/_DeepSee.UI.Analyzer.zen?PIVOT=${res.pivot}.pivot&$NAMESPACE=PHARMA`, 'Analyzer · ' + titre) });
+    this.router.navigate(['/view'], { queryParams: vq(`${GATEWAY}/csp/pharma/_DeepSee.UI.Analyzer.zen?PIVOT=${res.pivot}.pivot&$NAMESPACE=PHARMA`, 'Analyzer · ' + titre) });
   }
   /** Profil restauré au retour d'une page IRIS (Analyzer...), sinon celui de l'utilisateur. */
   profilId = signal((() => { this.retour.restaurerSiPrecedent('/dashboard'); return this.retour.consommer<{ profil: string }>('dashboard')?.profil ?? PAR_UTILISATEUR[this.auth.user() ?? ''] ?? 'global'; })());
@@ -346,7 +346,7 @@ export class Dashboard implements OnInit, OnDestroy {
   aller(url: string) { this.router.navigateByUrl(url); }
   /** Visual Trace de la session d'une ligne du listing (colonne « Session trace » : listing du cube des ventes). */
   protected readonly vq = vq;
-  traceUrl(session: string | number) { return `${GATEWAY}/csp/healthshare/pharma/EnsPortal.VisualTrace.zen?SESSIONID=${session}&$NAMESPACE=PHARMA`; }
+  traceUrl(session: string | number) { return `${GATEWAY}/csp/pharma/EnsPortal.VisualTrace.zen?SESSIONID=${session}&$NAMESPACE=PHARMA`; }
   sessionCol(l: ListingSource) { return l.colonnes.findIndex(c => /^session/i.test(c)); }
   setCube(c: Cube) { this.cubeListing.set(c); this.load(); }
   fmt(v: number, d: number) { return v.toLocaleString(LOCALE, { minimumFractionDigits: d, maximumFractionDigits: d }); }

@@ -25,7 +25,7 @@ export interface ReponseCommande {
 }
 
 export interface Analytique { colonnes: string[]; lignes: { libelle: string; valeurs: number[] }[]; /** requête MDX (cube) ou SQL (état opérationnel) exécutée par l'API */ mdx?: string; sql?: string; }
-export interface Simulation { actif: number; intervalleMessageSecondes: number; intervalleWorkflowSecondes: number; commandes: number; workflows: number; prochainWorkflowDans: number; }
+export interface Simulation { actif: number; intervalleMessageSecondes: number; intervalleCommandeSecondes?: number; intervalleWorkflowSecondes: number; commandes: number; workflows: number; prochainWorkflowDans: number; }
 
 export interface Membre { libelle: string; cle: string; valeurs: number[]; }
 export interface Exploration { colonnes: string[]; lignes: Membre[]; mdx?: string; }

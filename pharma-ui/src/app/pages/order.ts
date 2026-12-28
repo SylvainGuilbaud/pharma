@@ -66,7 +66,13 @@ export class Order {
   rep = signal<ReponseCommande | null>(null); err = signal(''); trace = signal(''); busy = signal(false);
   pharmacie = 1; canal = 'Portail'; circuit = ''; q = '';
 
-  constructor() { this.api.pharmacies().subscribe(p => { this.pharmacies.set(p); if (p.length) this.pharmacie = p[0].id; this.search(); }); }
+  /** Dernier résultat de commande conservé pour l'onglet (sessionStorage) : au retour de la Visual Trace, les liens et le détail de la dernière commande sont réaffichés. */
+  private static readonly CLE = 'pharma_derniere_commande';
+  private garder() { sessionStorage.setItem(Order.CLE, JSON.stringify({ rep: this.rep(), err: this.err(), trace: this.trace() })); }
+
+  constructor() {
+    try { const d = JSON.parse(sessionStorage.getItem(Order.CLE) ?? 'null'); if (d) { this.rep.set(d.rep ?? null); this.err.set(d.err ?? ''); this.trace.set(d.trace ?? ''); } } catch { /* ignoré */ }
+    this.api.pharmacies().subscribe(p => { this.pharmacies.set(p); if (p.length) this.pharmacie = p[0].id; this.search(); }); }
   readonly seuil = SEUIL_VALIDATION; readonly seuilBpl = SEUIL_BPL;
   remise() { return this.pharmacies().find(p => p.id === this.pharmacie)?.remiseNegociee ?? 0; }
   net(prix: number) { return prix * (1 - this.remise() / 100); }
@@ -84,12 +90,12 @@ export class Order {
     this.api.disponibilites(this.pharmacie, nom, 1).subscribe(r => { if (!r.length) { this.err.set(this.t.noProduct); return; } this.err.set(''); this.basket.set([{ produit: r[0].produit, nom: r[0].nom, quantite: n, prix: r[0].prix }]); this.circuit = circuit; });
   }
   send() {
-    this.busy.set(true); this.err.set(''); this.trace.set('');
+    this.busy.set(true); this.err.set(''); this.trace.set(''); this.rep.set(null);
     const body: any = { pharmacie: this.pharmacie, canal: this.canal, lignes: this.basket().map(l => ({ produit: l.produit, quantite: l.quantite })) };
     if (this.circuit) body.circuit = this.circuit;
     this.api.commander(body).subscribe({
-      next: r => { this.busy.set(false); this.rep.set(r.body); this.basket.set([]); },
-      error: e => { this.busy.set(false); this.err.set(`${this.t.error} ${e.status} ${e.error?.erreur ?? ''}`); this.trace.set(e.error?.traceUrl ?? ''); },
+      next: r => { this.busy.set(false); this.rep.set(r.body); this.basket.set([]); this.garder(); },
+      error: e => { this.busy.set(false); this.err.set(`${this.t.error} ${e.status} ${e.error?.erreur ?? ''}`); this.trace.set(e.error?.traceUrl ?? ''); this.rep.set(null); this.garder(); },
     });
   }
 }

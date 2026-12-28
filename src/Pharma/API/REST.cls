@@ -36,6 +36,8 @@ XData UrlMap [ XMLNamespace = "http://www.intersystems.com/urlmap" ]
   <Route Url="/analytics/:requete" Method="GET" Call="Analytique"/>
   <Route Url="/pivot-mdx" Method="POST" Call="PivotMdx"/>
   <Route Url="/mdx-sql" Method="POST" Call="MdxSql"/>
+  <Route Url="/supplychain" Method="GET" Call="SupplyChain"/>
+  <Route Url="/supplychain" Method="POST" Call="SupplyChainSync"/>
   <Route Url="/simulation" Method="GET" Call="Simulation"/>
   <Route Url="/simulation" Method="POST" Call="PiloterSimulation"/>
   <Route Url="/openapi" Method="GET" Call="OpenAPI"/>
@@ -128,7 +130,7 @@ XData Spec [ MimeType = application/json ]
       "parameters": [ { "name": "limit", "in": "query", "schema": { "type": "integer", "default": 15, "maximum": 500 } } ], "responses": { "200": { "description": "Liste (id, dateHeure, pharmacie, canal, statut, departement, agence, session, montant)" } } } },
     "/simulation": {
       "get": { "tags": ["Supervision"], "summary": "Etat du simulateur de messages aléatoires", "responses": { "200": { "description": "Etat" } } },
-      "post": { "tags": ["Supervision"], "summary": "Active ou arrête la génération des messages simulés (max 1 message / 5 s, 1 workflow / 15 min)",
+      "post": { "tags": ["Supervision"], "summary": "Active ou arrête la génération des messages simulés (max 1 message / 15 s, 1 workflow / 15 min)",
         "requestBody": { "content": { "application/json": { "schema": { "type": "object", "properties": { "actif": { "type": "boolean" } } } } } },
         "responses": { "200": { "description": "Nouvel état" } } }
     },
@@ -283,6 +285,21 @@ ClassMethod PivotMdx() As %Status
 	}
 	If tBody="" Quit ..Erreur(..#HTTP400BADREQUEST,"Corps JSON invalide")
 	Set tCube=tBody.cube
+	If $LISTFIND(##class(Pharma.SC.Projection).Cubes(),tCube) {
+		// cube de Supply Chain Orchestrator (namespace SC) : pivot en mode manuel enregistré dans le namespace SC
+		If (tBody.mdx="")||($ZCONVERT($EXTRACT($ZSTRIP(tBody.mdx,"<W"),1,6),"U")'="SELECT") Quit ..Erreur(..#HTTP400BADREQUEST,"Requête SELECT attendue")
+		Set tNom="Q_"_$ZCRC(tBody.%ToJSON(),7)
+		Set tNs=$NAMESPACE
+		Try {
+			Set $NAMESPACE="SC"
+			Set tSC=##class(Pharma.SC.Projection).PivotMdx(tNom,$EXTRACT(tBody.titre,1,200),tCube,tBody.mdx)
+		} Catch ex {
+			Set tSC=ex.AsStatus()
+		}
+		Set $NAMESPACE=tNs
+		If $$$ISERR(tSC) Quit ..Erreur(..#HTTP500INTERNALSERVERERROR,$SYSTEM.Status.GetErrorText(tSC))
+		Quit ..Reponse({"pivot":("Pharma/Questions/"_(tNom)),"namespace":"SC"})
+	}
 	If '$LISTFIND($LISTBUILD("PharmaVentes","PharmaStocks","PharmaFonds","PharmaControles"),tCube) Quit ..Erreur(..#HTTP400BADREQUEST,"Cube inconnu")
 	If (tBody.mdx="")&&($EXTRACT(tBody.mesure,1,12)'="[Measures].[") Quit ..Erreur(..#HTTP400BADREQUEST,"Mesure invalide")
 	If (tBody.mdx'="")&&($ZCONVERT($EXTRACT($ZSTRIP(tBody.mdx,"<W"),1,6),"U")'="SELECT") Quit ..Erreur(..#HTTP400BADREQUEST,"Seules les requêtes SELECT sont acceptées")
@@ -333,6 +350,19 @@ ClassMethod PivotMdx() As %Status
 	Set tSC=tPivot.%Save()
 	If $$$ISERR(tSC) Quit ..Erreur(..#HTTP500INTERNALSERVERERROR,$SYSTEM.Status.GetErrorText(tSC))
 	Quit ..Reponse({"pivot":("Pharma/Questions/"_(tNom))})
+}
+
+/// GET /supplychain : état de la projection PHARMA -> Supply Chain Orchestrator (tables SC_Data.*) : dernière synchronisation, résumé, erreur éventuelle.
+ClassMethod SupplyChain() As %Status
+{
+	Quit ..Reponse({"derniere":($GET(^Pharma.SC("derniere"))),"resume":($GET(^Pharma.SC("dernierResume"))),"erreur":($GET(^Pharma.SC("erreur"))),"intervalleSecondes":(##class(Pharma.SC.Projection).#INTERVALLE)})
+}
+
+/// POST /supplychain : lance une synchronisation immédiate (incrémentale) et renvoie son résumé.
+ClassMethod SupplyChainSync() As %Status
+{
+	Set tRes=##class(Pharma.SC.Projection).Sync()
+	Quit ..Reponse({"resultat":(tRes),"derniere":($GET(^Pharma.SC("derniere")))})
 }
 
 /// Requêtes SQL exécutées par le moteur DeepSee pour une requête MDX (question du portail) : les caches (résultats MDX, requêtes SQL préparées de la table de faits) sont vidés
@@ -413,12 +443,12 @@ ClassMethod PasserCommande() As %Status
 	If tRes="" Quit ..Erreur(..#HTTP500INTERNALSERVERERROR,"Le flux n'a pas répondu")
 	Set tObj={}.%FromJSON(tRes)
 	If tObj.ok,tObj.enValidation {
-		Quit ..Reponse({"statut":"En validation","circuit":(tObj.circuit),"niveaux":(tObj.niveaux),"montantEstime":(tObj.montant),"motifs":(tObj.motifs),"session":(tObj.session),"traceUrl":("/csp/healthshare/pharma/EnsPortal.VisualTrace.zen?SESSIONID="_tObj.session),"suivi":("/pharma/api/validations")},"202 Accepted")
+		Quit ..Reponse({"statut":"En validation","circuit":(tObj.circuit),"niveaux":(tObj.niveaux),"montantEstime":(tObj.montant),"motifs":(tObj.motifs),"session":(tObj.session),"traceUrl":("/csp/pharma/EnsPortal.VisualTrace.zen?SESSIONID="_tObj.session),"suivi":("/pharma/api/validations")},"202 Accepted")
 	}
-	If tObj.rejetee Quit ..Reponse({"statut":"Rejetée","erreur":("Commande rejetée : "_tObj.motifLibelle),"motif":(tObj.motif),"application":(tObj.etape),"montantEstime":(tObj.montant),"resteBudget":(tObj.reste),"session":(tObj.session),"traceUrl":("/csp/healthshare/pharma/EnsPortal.VisualTrace.zen?SESSIONID="_tObj.session)},"422 Unprocessable Entity")
+	If tObj.rejetee Quit ..Reponse({"statut":"Rejetée","erreur":("Commande rejetée : "_tObj.motifLibelle),"motif":(tObj.motif),"application":(tObj.etape),"montantEstime":(tObj.montant),"resteBudget":(tObj.reste),"session":(tObj.session),"traceUrl":("/csp/pharma/EnsPortal.VisualTrace.zen?SESSIONID="_tObj.session)},"422 Unprocessable Entity")
 	If 'tObj.ok Quit ..Erreur("422 Unprocessable Entity",$SELECT(tObj.%IsDefined("erreur"):tObj.erreur,1:"Aucune ligne n'a pu être servie (ruptures)"))
 	Set tRep={"commande":(tObj.commande),"lignes":(tObj.lignes),"statut":"Reçue"}
-	If tObj.session'="" Do tRep.%Set("session",tObj.session),tRep.%Set("traceUrl","/csp/healthshare/pharma/EnsPortal.VisualTrace.zen?SESSIONID="_tObj.session_"&$NAMESPACE=PHARMA")
+	If tObj.session'="" Do tRep.%Set("session",tObj.session),tRep.%Set("traceUrl","/csp/pharma/EnsPortal.VisualTrace.zen?SESSIONID="_tObj.session_"&$NAMESPACE=PHARMA")
 	Quit ..Reponse(tRep,..#HTTP201CREATED)
 }
 
@@ -481,7 +511,7 @@ ClassMethod TacheJSON(pRS As %SQL.StatementResult) As %DynamicObject [ Private ]
 	}
 	Try { Set tObj.commande={}.%FromJSON(pRS.%Get("Detail")) } Catch { Set tObj.commande={"texte":(pRS.%Get("Detail"))} }
 	Set tSession=pRS.%Get("Session")
-	If tSession'="" Set tObj.session=tSession,tObj.traceUrl="/csp/healthshare/pharma/EnsPortal.VisualTrace.zen?SESSIONID="_tSession
+	If tSession'="" Set tObj.session=tSession,tObj.traceUrl="/csp/pharma/EnsPortal.VisualTrace.zen?SESSIONID="_tSession
 	Quit tObj
 }
 
@@ -700,7 +730,7 @@ ClassMethod DernieresCommandes() As %Status
 	Set tN=+$GET(%request.Data("limit",1),15) If (tN<1)||(tN>500) Set tN=15
 	Set tL=..Lignes("SELECT TOP "_tN_" c.ID AS id, c.DateHeure AS dateHeure, c.Pharmacie->Nom || ' (' || c.Pharmacie->Ville || ')' AS pharmacie, c.Canal AS canal, c.Statut AS statut, c.Pharmacie->Departement AS departement, c.Entrepot->Code AS agence, c.Session AS session, (SELECT SUM(l.MontantHT) FROM Pharma.LigneCommande l WHERE l.Commande = c.ID) AS montant FROM Pharma.Commande c ORDER BY c.ID DESC")
 	Set tIt=tL.%GetIterator()
-	While tIt.%GetNext(.tK,.tV) { If +tV.session { Do tV.%Set("traceUrl","/csp/healthshare/pharma/EnsPortal.VisualTrace.zen?SESSIONID="_tV.session_"&$NAMESPACE=PHARMA") } }
+	While tIt.%GetNext(.tK,.tV) { If +tV.session { Do tV.%Set("traceUrl","/csp/pharma/EnsPortal.VisualTrace.zen?SESSIONID="_tV.session_"&$NAMESPACE=PHARMA") } }
 	Quit ..Reponse(tL)
 }
 
@@ -720,7 +750,7 @@ ClassMethod PiloterSimulation() As %Status
 
 ClassMethod EtatSimulation() As %DynamicObject [ Private ]
 {
-	Set tObj={"actif":(''##class(Pharma.Sim.Control).Actif()),"intervalleMessageSecondes":(##class(Pharma.Sim.Control).#INTERVALLEMESSAGE),"intervalleWorkflowSecondes":(##class(Pharma.Sim.Control).#INTERVALLEWORKFLOW)}
+	Set tObj={"actif":(''##class(Pharma.Sim.Control).Actif()),"intervalleMessageSecondes":(##class(Pharma.Sim.Control).#INTERVALLEMESSAGE),"intervalleCommandeSecondes":(##class(Pharma.Sim.Control).#INTERVALLECOMMANDE),"intervalleWorkflowSecondes":(##class(Pharma.Sim.Control).#INTERVALLEWORKFLOW)}
 	Set tObj.commandes=+$GET(^Pharma.Sim("Stats","Commandes"))
 	Set tObj.workflows=+$GET(^Pharma.Sim("Stats","Workflows"))
 	Set tD=+$GET(^Pharma.Sim("Dernier","workflow"))

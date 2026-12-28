@@ -3,6 +3,7 @@ import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/rou
 import { Api, Simulation } from './api';
 import { AuthService, DEMO_ACCOUNTS, DEMO_PASSWORD } from './auth';
 import { Retour } from './retour';
+import { vq } from './pages/view';
 import { L, LANG, T, setLang } from './i18n';
 
 
@@ -22,11 +23,12 @@ import { L, LANG, T, setLang } from './i18n';
           <a routerLink="/worklist" routerLinkActive="on"><i>✅</i>{{ t.worklist }}</a>
           <a routerLink="/order" routerLinkActive="on"><i>🛒</i>{{ t.newOrder }}</a>
           <a routerLink="/suivi" routerLinkActive="on"><i>📡</i>{{ t.follow }}</a>
+          <a [routerLink]="['/view']" [queryParams]="vq('/datamodel.html', L('Modèle de données', 'Data model'))" routerLinkActive="on"><i>🗺️</i>{{ L('Modèle de données', 'Data model') }}</a>
         </nav>
         <div class="sim">
           <div class="row"><b>{{ L('Simulateur', 'Simulator') }}</b>
             <button class="sw" [class.on]="sim()?.actif" (click)="basculer()" [title]="L('Activer / arrêter tous les messages aléatoires', 'Start / stop all random messages')"><span></span></button></div>
-          <small>{{ sim()?.actif ? L('Actif : max 1 message / 5 s, 1 workflow / 15 min', 'Running: max 1 message / 5 s, 1 workflow / 15 min') : L('Arrêté : aucun message généré', 'Stopped: no message generated') }}</small>
+          <small>{{ sim()?.actif ? L('Actif : max 1 message / 15 s, 1 workflow / 15 min', 'Running: max 1 message / 15 s, 1 workflow / 15 min') : L('Arrêté : aucun message généré', 'Stopped: no message generated') }}</small>
           @if (sim()?.actif && (sim()?.prochainWorkflowDans ?? 0) > 0) { <small>{{ L('Prochain workflow possible dans', 'Next workflow possible in') }} {{ minutes() }} min</small> }
         </div>
         <div class="foot">
@@ -77,7 +79,7 @@ export class App implements OnInit, OnDestroy {
   private readonly api = inject(Api);
   private readonly retour = inject(Retour);   // instancié dès le départ : mémorise l'écran d'origine à chaque ouverture d'une page IRIS
   protected readonly t = T;
-  protected readonly L = L;
+  protected readonly L = L; protected readonly vq = vq;
   protected readonly lang = LANG;
   protected readonly accounts = DEMO_ACCOUNTS;
   protected readonly setLang = setLang;

@@ -86,16 +86,16 @@ export class Scenarios {
   protected readonly L = L;
   protected readonly swagger = SWAGGER; protected readonly vq = vq;
   protected readonly liens = {
-    prod: [{ label: L('Production (portail IRIS)', 'Production (IRIS portal)'), url: `${GATEWAY}/csp/healthshare/pharma/EnsPortal.ProductionConfig.zen?$NAMESPACE=PHARMA` },
-           { label: L('Messages', 'Messages'), url: `${GATEWAY}/csp/healthshare/pharma/EnsPortal.MessageViewer.zen?$NAMESPACE=PHARMA` }] as Lien[],
-    analytics: [{ label: 'Analyzer · PharmaVentes', url: `${GATEWAY}/csp/healthshare/pharma/_DeepSee.UI.Analyzer.zen?CUBE=PharmaVentes.cube&$NAMESPACE=PHARMA` },
-                { label: 'Analyzer · PharmaStocks', url: `${GATEWAY}/csp/healthshare/pharma/_DeepSee.UI.Analyzer.zen?CUBE=PharmaStocks.cube&$NAMESPACE=PHARMA` }] as Lien[],
+    prod: [{ label: L('Production (portail IRIS)', 'Production (IRIS portal)'), url: `${GATEWAY}/csp/pharma/EnsPortal.ProductionConfig.zen?$NAMESPACE=PHARMA` },
+           { label: L('Messages', 'Messages'), url: `${GATEWAY}/csp/pharma/EnsPortal.MessageViewer.zen?$NAMESPACE=PHARMA` }] as Lien[],
+    analytics: [{ label: 'Analyzer · PharmaVentes', url: `${GATEWAY}/csp/pharma/_DeepSee.UI.Analyzer.zen?CUBE=PharmaVentes.cube&$NAMESPACE=PHARMA` },
+                { label: 'Analyzer · PharmaStocks', url: `${GATEWAY}/csp/pharma/_DeepSee.UI.Analyzer.zen?CUBE=PharmaStocks.cube&$NAMESPACE=PHARMA` }] as Lien[],
     /** Pivot « Pharma/Pivots/V_Commandes_Minute » (src/Pharma/Analytics) : ventes d'aujourd'hui par heure:minute, pour retrouver la commande qu'on vient de passer. */
-    minute: { label: L('Analyzer · ventes par minute', 'Analyzer · sales per minute'), url: `${GATEWAY}/csp/healthshare/pharma/_DeepSee.UI.Analyzer.zen?PIVOT=Pharma/Pivots/V_Commandes_Minute.pivot&$NAMESPACE=PHARMA` } as Lien,
-    fonds: [{ label: L('Voir le BPL de contrôle de fonds', 'Open the funds-check BPL'), url: `${GATEWAY}/csp/healthshare/pharma/EnsPortal.BPLEditor.zen?BP=Pharma.BPL.ControleFonds.bpl&$NAMESPACE=PHARMA` },
-            { label: 'Analyzer · PharmaControles', url: `${GATEWAY}/csp/healthshare/pharma/_DeepSee.UI.Analyzer.zen?CUBE=PharmaControles.cube&$NAMESPACE=PHARMA` },
-            { label: 'Analyzer · PharmaFonds', url: `${GATEWAY}/csp/healthshare/pharma/_DeepSee.UI.Analyzer.zen?CUBE=PharmaFonds.cube&$NAMESPACE=PHARMA` }] as Lien[],
-    bpl: [{ label: L('Voir le BPL graphique', 'Open the graphical BPL'), url: `${GATEWAY}/csp/healthshare/pharma/EnsPortal.BPLEditor.zen?BP=Pharma.BPL.ValidationDeuxNiveaux.bpl&$NAMESPACE=PHARMA` }] as Lien[],
+    minute: { label: L('Analyzer · ventes par minute', 'Analyzer · sales per minute'), url: `${GATEWAY}/csp/pharma/_DeepSee.UI.Analyzer.zen?PIVOT=Pharma/Pivots/V_Commandes_Minute.pivot&$NAMESPACE=PHARMA` } as Lien,
+    fonds: [{ label: L('Voir le BPL de contrôle de fonds', 'Open the funds-check BPL'), url: `${GATEWAY}/csp/pharma/EnsPortal.BPLEditor.zen?BP=Pharma.BPL.ControleFonds.bpl&$NAMESPACE=PHARMA` },
+            { label: 'Analyzer · PharmaControles', url: `${GATEWAY}/csp/pharma/_DeepSee.UI.Analyzer.zen?CUBE=PharmaControles.cube&$NAMESPACE=PHARMA` },
+            { label: 'Analyzer · PharmaFonds', url: `${GATEWAY}/csp/pharma/_DeepSee.UI.Analyzer.zen?CUBE=PharmaFonds.cube&$NAMESPACE=PHARMA` }] as Lien[],
+    bpl: [{ label: L('Voir le BPL graphique', 'Open the graphical BPL'), url: `${GATEWAY}/csp/pharma/EnsPortal.BPLEditor.zen?BP=Pharma.BPL.ValidationDeuxNiveaux.bpl&$NAMESPACE=PHARMA` }] as Lien[],
   };
   private readonly etats = signal<Record<string, Etat>>({});
   e(k: string): Etat { return this.etats()[k] ?? { logs: [] }; }

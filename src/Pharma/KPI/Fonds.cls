@@ -1,6 +1,6 @@
 /// KPI « Fonds disponibles » — type MDX (le plus simple : une requête MDX sur le cube <b>PharmaFonds</b>, une ligne de résultat = une série du KPI).
 /// Chaque ligne est un groupement ; chaque colonne MDX devient une propriété du KPI (<code>columnNo</code>).
-/// Les filtres « Année » et « Groupement » sont convertis en clause %FILTER par <method>%OnGetMDX</method> (réécriture de la requête à l'exécution) ;
+/// Les filtres « Année » et « Groupement » sont convertis en tuple WHERE par <method>%OnGetMDX</method> (réécriture de la requête à l'exécution) ;
 /// leurs valeurs possibles viennent de <method>%OnGetFilterMembers</method>.
 /// Les seuils et échelles (rangeLower/Upper, thresholdLower/Upper) ne se déclarent pas ici : ils se règlent par propriété dans les widgets du tableau de bord « Indicateurs ».
 /// Appel API : <code>POST /api/deepsee/v3/PHARMA/Data/KPIExecute {"KPI":"Pharma/KPI/Fonds"}</code>
@@ -29,13 +29,14 @@ Method Filtre(pNom As %String) As %String [ Private ]
 	Quit $SELECT($ISOBJECT(..%filterValues):$PROPERTY(..%filterValues,pNom),1:"")
 }
 
-/// Ajoute à la requête les restrictions « Année » et « Groupement » (clause %FILTER sur les membres du cube).
+/// Ajoute à la requête les restrictions « Année » et « Groupement » : un tuple WHERE (un membre par dimension). Une clause %FILTER ne convient pas ici :
+/// deux filtres croisés par « * » sont refusés par MDX (« Measures cannot exist on multiple axes »).
 Method %OnGetMDX(ByRef pMDX As %String) As %Status
 {
-	Set tAnnee=..Filtre("Annee"), tGroupe=..Filtre("Groupement"), tFiltre=""
-	If (tAnnee'="")&&(tAnnee'="*") Set tFiltre="[Annee].[H1].[Annee].&["_tAnnee_"]"
-	If (tGroupe'="")&&(tGroupe'="*") Set tFiltre=tFiltre_$SELECT(tFiltre="":"",1:" * ")_"[Groupement].[H1].[Groupement].&["_tGroupe_"]"
-	If tFiltre'="" Set pMDX=pMDX_" %FILTER "_tFiltre
+	Set tAnnee=..Filtre("Annee"), tGroupe=..Filtre("Groupement"), tCtx=""
+	If (tAnnee'="")&&(tAnnee'="*") Set tCtx="[Annee].[H1].[Annee].&["_tAnnee_"]"
+	If (tGroupe'="")&&(tGroupe'="*") Set tCtx=tCtx_$SELECT(tCtx="":"",1:",")_"[Groupement].[H1].[Groupement].&["_$REPLACE(tGroupe,"]","]]")_"]"
+	If tCtx'="" Set pMDX=pMDX_" WHERE ("_tCtx_")"
 	Quit $$$OK
 }
 

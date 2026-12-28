@@ -165,7 +165,7 @@ export class Fonds implements OnInit, OnDestroy {
     try {
       const res = await firstValueFrom(this.http.post<{ pivot: string }>('/pharma/api/pivot-mdx', { cube: 'PharmaFonds', titre, mdx }));
       this.memoriser();
-      this.router.navigate(['/view'], { queryParams: vq(`${GATEWAY}/csp/healthshare/pharma/_DeepSee.UI.Analyzer.zen?PIVOT=${res.pivot}.pivot&$NAMESPACE=PHARMA`, 'Analyzer · ' + titre) });
+      this.router.navigate(['/view'], { queryParams: vq(`${GATEWAY}/csp/pharma/_DeepSee.UI.Analyzer.zen?PIVOT=${res.pivot}.pivot&$NAMESPACE=PHARMA`, 'Analyzer · ' + titre) });
     } catch (e) { this.erreur.set(String((e as Error)?.message ?? e)); }
   }
   private readonly URL = '/api/deepsee/v3/PHARMA/Data/MDXExecute';

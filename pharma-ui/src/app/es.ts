@@ -4,7 +4,7 @@ export const ES_TEXT: Record<string, string> = {
   "Scénarios de démo": "Escenarios de demo",
   "Simulateur": "Simulador",
   "Activer / arrêter tous les messages aléatoires": "Activar / detener todos los mensajes aleatorios",
-  "Actif : max 1 message / 5 s, 1 workflow / 15 min": "Activo: máx. 1 mensaje / 5 s, 1 workflow / 15 min",
+  "Actif : max 1 message / 15 s, 1 workflow / 15 min": "Activo: máx. 1 mensaje / 15 s, 1 workflow / 15 min",
   "Arrêté : aucun message généré": "Detenido: ningún mensaje generado",
   "Prochain workflow possible dans": "Próximo workflow posible en",
   "Période": "Período",

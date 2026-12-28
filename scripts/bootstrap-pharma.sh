@@ -11,6 +11,7 @@
 #   2. sécurité et workflow : rôle IRIS PharmaValideur, comptes valideurs, rôles de workflow (Pharma.Setup:Workflow), tâche de purge des messages à 180 jours (Pharma.Setup:PurgeTask)
 #   3. données synthétiques et construction des cubes PharmaVentes et PharmaStocks (Pharma.Seed:Run), seulement si les tables sont vides
 #   3b. contrôle de fonds : classes Pharma.Fin, cubes PharmaFonds / PharmaControles, budgets annuels (Pharma.Fin.Setup:Installer), BPL Pharma.BPL.ControleFonds
+#   3d. Supply Chain Orchestrator : projection de Pharma.* dans SC_Data.* (Pharma.SC.Projection), KPI PharmaSC.KPI.* sur les cubes SC
 #   4. flux pyprod : hôtes (PharmaFlux.py) et production (PharmaProduction.py) + liens de la page « Production Configuration »
 #   5. démarrage automatique de la production PharmaFlux.PharmaProduction (et démarrage maintenant)
 set -u
@@ -115,6 +116,25 @@ set sc=##class(Pharma.Fin.Setup).Installer() write "Pharma.Fin.Setup:Installer :
 OS
 fi
 
+# --- 3d. Supply Chain Orchestrator (image supplychainorchestrator-community, namespace SC) : projection de Pharma.* dans SC_Data.* et KPI sur les cubes SC
+#         (Pharma.SC.Projection est compilée dans PHARMA et dans SC ; les classes KPI PharmaSC.KPI.* seulement dans SC, où se trouvent les cubes)
+if need PHARMA '$data(^Pharma.SC("hwm","cmd"))'; then
+  if [ "$(q SC '##class(%Dictionary.ClassDefinition).%ExistsId("SC.Data.SalesOrder")')" = 1 ]; then
+    log "3d. Supply Chain Orchestrator : classes, KPI et première projection"
+    os SC <<'OS'
+set sc=$system.OBJ.Load("/src/Pharma/SC/Projection.cls","ck") write "Projection (SC) : ",$select(sc:"OK",1:$system.Status.GetErrorText(sc)),!
+set sc=$system.OBJ.ImportDir("/src/PharmaSC/KPI","*.cls","ck",,1) write "KPI SC : ",$select(sc:"OK",1:$system.Status.GetErrorText(sc)),!
+write "KPI natifs SC : ",$select($system.Status.IsOK(##class(Pharma.SC.Projection).KpiNatifs()):"OK",1:"ERREUR"),!
+write "Droits SC_Data : ",$system.Status.IsOK(##class(Pharma.SC.Projection).Droits()),!
+OS
+    os PHARMA <<'OS'
+set sc=$system.OBJ.Load("/src/Pharma/SC/Projection.cls","ck") write "Projection (PHARMA) : ",$select(sc:"OK",1:$system.Status.GetErrorText(sc)),!
+write "Synchronisation : ",##class(Pharma.SC.Projection).Sync(1),!
+OS
+  else
+    echo "!! namespace SC (Supply Chain Orchestrator) absent : image irishealth-community ? projection ignorée"
+  fi
+fi
 # --- 4. flux pyprod
 if need PHARMA "$(classexists $PROD)"; then
   log "4. composants pyprod"

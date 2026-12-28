@@ -30,7 +30,7 @@ Les PNG sont générés par `python3 docs/pharma/generer_schemas_fr.py` (Chrome 
 
 ## Démarrage
 
-Autonome : image **`irishealth-community:latest-cd`** (aucune licence IRIS requise), ports, conteneurs (`pharma-*`), réseau et volumes (`pharma_iris-data`, `-journal`, `-journal2`, `-wij`, `-databases`) distincts du dépôt `todo` (les deux piles peuvent tourner ensemble).
+Autonome : image **`supplychainorchestrator-community:2026.1-1.7.3`** (InterSystems Supply Chain Orchestrator sur IRIS 2026.1 ; le namespace `SC` contient le modèle SC_Data.*, alimenté par `Pharma.SC.Projection` et affiché dans Pilotage › Supply Chain) (aucune licence IRIS requise), ports, conteneurs (`pharma-*`), réseau et volumes (`pharma_iris-data`, `-journal`, `-journal2`, `-wij`, `-databases`) distincts du dépôt `todo` (les deux piles peuvent tourner ensemble).
 
 ```
 ./up.sh          # corrige les droits du volume puis `docker compose up -d` (premier démarrage : build des UI + déploiement, environ 3 minutes)
@@ -42,7 +42,7 @@ docker exec pharma-iris tail -f /iris/bootstrap.log     # suivi du déploiement
 | Portail de workflow (Angular) : **point d'entrée nginx unique**, relaie aussi l'API, DSW et le portail IRIS | <http://localhost:4304> |
 | Swagger UI (même nginx) | <http://localhost:4304/swagger/> (connexion `_SYSTEM` / `SYS` : les comptes de démo ne peuvent pas lister les API de l'instance) |
 | JupyterLab (même nginx, kernels Embedded Python dans IRIS, namespace PHARMA ; jeton `pharma`) | <http://localhost:4304/jupyter/> (notebooks dans `notebooks/`) |
-| Web gateway : portail IRIS, Visual Trace, DSW, API | <http://localhost:8580> (DSW : `/dsw/index.html`, Production : `/csp/healthshare/pharma/EnsPortal.ProductionConfig.zen?$NAMESPACE=PHARMA`) |
+| Web gateway : portail IRIS, Visual Trace, DSW, API | <http://localhost:8580> (DSW : `/dsw/index.html`, Production : `/csp/pharma/EnsPortal.ProductionConfig.zen?$NAMESPACE=PHARMA`) |
 | Superserver | `localhost:42972` |
 
 Tout est déployé au démarrage du container (`scripts/start.sh` puis `scripts/bootstrap-pharma.sh`) : bases, namespace, application web, rôle et comptes par `iris-merge.cpf`, puis classes, DSW + MDX2JSON (téléchargés depuis GitHub), pivots et tableaux de bord, jeu de données (24 mois, environ 45 s, seulement s'il est vide), cubes, flux pyprod et démarrage de la production. `PHARMA_SIM=0` : sans commandes simulées ; `PHARMA_RESEED=1` : régénère les données ; `BOOTSTRAP_FORCE=1` : recharge tout.
@@ -77,7 +77,7 @@ l'API répond **202 « En validation »** avec le numéro de session et le lien 
 * **BPL** (`Pharma.BPL.ValidationDeuxNiveaux`, à ouvrir dans le Business Process Designer) : pharmacien responsable, puis, au-delà de 10 000 € HT, direction commerciale (rôle « Direction commerciale »), puis enregistrement.
 
 `auto` choisit le BPL au-delà de 10 000 € HT, sinon pyprod. Les valideurs utilisent l'API : `GET /validations` (leur liste de travail), `POST /validations/{id}` (`Valider` ou `Refuser`), ce qui permet d'intégrer l'écran de validation aux UI des professionnels.
-La trace complète (tâche créée, réponse du valideur, enregistrement) se lit dans le **Visual Trace** : `/csp/healthshare/pharma/EnsPortal.VisualTrace.zen?SESSIONID=n`.
+La trace complète (tâche créée, réponse du valideur, enregistrement) se lit dans le **Visual Trace** : `/csp/pharma/EnsPortal.VisualTrace.zen?SESSIONID=n`.
 
 Comptes IRIS de démonstration (mot de passe `IRIS4Good/`, à changer hors démo). Ils sont créés dans `iris-merge.cpf` (rôle `PharmaValideur` + `CreateUser` avec `PasswordHash` PBKDF2-SHA512) ; `Pharma.Setup:Workflow` ajoute ensuite les privilèges SQL et les membres des rôles de workflow :
 `pharmacien.resp`, `logistique.resp` (rôle « Validation commandes »), `direction.co` (rôles « Validation commandes » et « Direction commerciale »). `_SYSTEM` garde son mot de passe `SYS`.

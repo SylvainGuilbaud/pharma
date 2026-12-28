@@ -26,8 +26,8 @@ class PharmaConfig:
     ACTOR_POOL_SIZE = 2
 
     # Commandes par minute et par canal, à charge 1 (le portail et le mobile dominent) ; passage toutes les 2 secondes
-    # Tous services confondus : au plus UN message toutes les 5 s (garde-fou Pharma.Sim.Control:Autoriser) et un message de workflow par quart d'heure ;
-    # les cadences ci-dessous restent donc volontairement sous ce plafond (12 messages/min)
+    # Tous services confondus : au plus UN message toutes les 15 s (garde-fou Pharma.Sim.Control:Autoriser) et un message de workflow par quart d'heure ;
+    # les cadences ci-dessous restent donc volontairement sous ce plafond (4 messages/min)
     COMMANDES_PAR_MINUTE = {"Portail": 3, "Mobile": 2, "EDI": 1, "Téléphone": 1}
     COMMANDES_INTERVALLE_SECONDS = 5
     LOGISTIQUE_INTERVALLE_SECONDS = 20
