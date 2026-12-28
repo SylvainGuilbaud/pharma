@@ -1,11 +1,14 @@
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { vq } from './view';
+import { HttpClient } from '@angular/common/http';
+import { firstValueFrom } from 'rxjs';
 import { Analytique, Api, Exploration, FiltreMdx, GATEWAY, ListingSource, Supervision } from '../api';
 import { AuthService } from '../auth';
 import { L, LOCALE } from '../i18n';
 import { ChartCmp } from './chart';
 import { Fonds } from './fonds';
+import { Retour } from '../retour';
 
 type Cube = 'ventes' | 'stocks' | 'fonds' | 'controles';
 
@@ -181,6 +184,13 @@ interface Filtre extends FiltreMdx { libelle: string; }
     <div class="grid">
       @for (p of vue().panels; track p.titre) {
         <div class="panel" [class.w2]="p.large" [class.empty]="p.vide"><h3>{{ p.titre }}@if (p.niveauLibelle) { <span class="niv">{{ p.niveauLibelle }}</span> }</h3>
+          <div class="outils">
+            @if (p.mdx || p.sql) { <button class="sec mini" (click)="bascule(mdxOuv, p.titre)" [title]="L('Afficher la requête de ce composant', 'Show the query of this component')">{{ p.mdx ? 'MDX' : 'SQL' }}</button> }
+            @if (p.mdx) { <button class="sec mini" (click)="analyzer(p.titre, p.mdx)" [title]="L('Ouvrir cette requête MDX dans l\\'Analyzer', 'Open this MDX query in the Analyzer')">↗</button> }
+            <button class="sec mini" (click)="bascule(apiOuv, p.titre)" [title]="L('Afficher les API REST consommées par ce composant', 'Show the REST APIs used by this component')">API</button>
+          </div>
+          @if (mdxOuv().has(p.titre)) { <div class="api"><b>{{ p.mdx ? 'MDX' : 'SQL' }}</b><pre>{{ p.mdx || p.sql }}</pre></div> }
+          @if (apiOuv().has(p.titre)) { <div class="api"><b>GET</b> <code>{{ p.appel }}</code> <span class="src">{{ p.mdx ? L('requête MDX exécutée par %DeepSee.ResultSet (cube DeepSee)', 'MDX query run by %DeepSee.ResultSet (DeepSee cube)') : L('requête SQL sur les tables opérationnelles', 'SQL query on the operational tables') }}</span></div> }
           @if (p.fil.length) {
             <div class="fil"><button class="out" (click)="remonter(p)" [title]="L('Drill-out : remonter d un niveau', 'Drill out: up one level')">↑</button>
               <a (click)="racine(p)">{{ L('Tout', 'All') }}</a>
@@ -229,6 +239,8 @@ interface Filtre extends FiltreMdx { libelle: string; }
     .ch { height: 280px; } .panel h3 { font-size: .95rem; margin-bottom: .6rem; } .niv { margin-left: .6rem; font-size: .7rem; background: #e5edff; color: var(--blue); border-radius: 12px; padding: .1rem .5rem; font-weight: 600; }
     .fil { font-size: .82rem; margin: -.2rem 0 .5rem; color: #5b6b82; } .fil a { cursor: pointer; color: var(--blue); font-weight: 600; } .fil a.cur { color: #0b2545; }
     .out { padding: 0 .5rem; margin-right: .4rem; font-size: .9rem; border-radius: 6px; background: #e5edff; color: var(--blue); }
+    .outils { display: flex; gap: .4rem; justify-content: flex-end; margin: -.3rem 0 .5rem; } button.mini { padding: .1rem .6rem; font-size: .8rem; }
+    .api { background: #f6f8fc; border-radius: 8px; padding: .5rem .7rem; margin-bottom: .6rem; font-size: .8rem; } .api pre { margin: .2rem 0 0; white-space: pre-wrap; word-break: break-word; } .api b { color: #1d4ed8; } .src { color: #8793a6; font-size: .72rem; font-weight: 600; }
     .foot { text-align: right; font-size: .8rem; }
     .vide { color: #0f7d74; background: #dff5f2; border-radius: 10px; padding: 1.2rem; margin: 0; } .panel.empty { align-self: start; }
     .lhead { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
@@ -241,10 +253,25 @@ export class Dashboard implements OnInit, OnDestroy {
   private readonly router = inject(Router);
   protected readonly L = L;
   protected readonly profils = PROFILS;
-  profilId = signal(PAR_UTILISATEUR[this.auth.user() ?? ''] ?? 'global');
+  private readonly retour = inject(Retour);
+  private readonly http = inject(HttpClient);
+  mdxOuv = signal<Set<string>>(new Set()); apiOuv = signal<Set<string>>(new Set());
+  bascule(s: { update: (f: (v: Set<string>) => Set<string>) => void }, k: string) { s.update(v => { const n = new Set(v); n.has(k) ? n.delete(k) : n.add(k); return n; }); }
+  /** Appel REST de l'application consommé par chaque panneau (affiché par le bouton API). */
+  private appels = signal<Record<string, string>>({});
+  /** Ouvre la requête MDX du panneau dans l'Analyzer (pivot en mode manuel, POST /pharma/api/pivot-mdx) ; le bouton « Retour » ramène à ce profil. */
+  async analyzer(titre: string, mdx: string) {
+    const m = /FROM \[(\w+)\]/i.exec(mdx), cube = ['PharmaVentes', 'PharmaStocks', 'PharmaFonds', 'PharmaControles'].find(c => c.toUpperCase() === m?.[1]?.toUpperCase());
+    if (!cube) return;
+    const res = await firstValueFrom(this.http.post<{ pivot: string }>('/pharma/api/pivot-mdx', { cube, titre, mdx }));
+    this.retour.memoriser('Tableaux de bord › ' + this.profil().titre, { dashboard: { profil: this.profilId() } });
+    this.router.navigate(['/view'], { queryParams: vq(`${GATEWAY}/csp/healthshare/pharma/_DeepSee.UI.Analyzer.zen?PIVOT=${res.pivot}.pivot&$NAMESPACE=PHARMA`, 'Analyzer · ' + titre) });
+  }
+  /** Profil restauré au retour d'une page IRIS (Analyzer...), sinon celui de l'utilisateur. */
+  profilId = signal((() => { this.retour.restaurerSiPrecedent('/dashboard'); return this.retour.consommer<{ profil: string }>('dashboard')?.profil ?? PAR_UTILISATEUR[this.auth.user() ?? ''] ?? 'global'; })());
   profil = computed(() => PROFILS.find(p => p.id === this.profilId()) ?? PROFILS[3]);
   filtres = signal<Filtre[]>([]);
-  cubeListing = signal<Cube>('ventes');
+  cubeListing = signal<Cube>(this.profilId() === 'finance' ? 'controles' : 'ventes');
   listing = signal<ListingSource | null>(null);
   sql = signal<Record<string, Analytique>>({});
   expl = signal<Record<string, Exploration>>({});
@@ -301,7 +328,8 @@ export class Dashboard implements OnInit, OnDestroy {
           const poids = (l: { valeurs: number[] }) => sp.stacked ? sp.series.reduce((s, x) => s + (l.valeurs[x.col] ?? 0), 0) : (l.valeurs[sp.series[0].col] ?? 0);
           lignes = [...lignes].sort((a, b) => poids(b) - poids(a));
         }
-        return { ...sp, vide: sp.vide && sp.q && s[sp.q] && lignes.length === 0 ? sp.vide : '', labels: lignes.map(l => l.libelle), niveauLibelle, selection, fil,
+        const rq = sp.expl ? x[this.cleReq(sp)] : sp.q ? s[sp.q] : undefined, appel = this.appels()[sp.titre] ?? '';
+        return { ...sp, mdx: rq?.mdx ?? '', sql: (rq as Analytique | undefined)?.sql ?? '', appel, vide: sp.vide && sp.q && s[sp.q] && lignes.length === 0 ? sp.vide : '', labels: lignes.map(l => l.libelle), niveauLibelle, selection, fil,
                  datasets: sp.series.map(se => ({ label: se.label, color: se.color, data: lignes.map(l => l.valeurs[se.col] ?? 0) })), lignes };
       }),
     };
@@ -362,11 +390,14 @@ export class Dashboard implements OnInit, OnDestroy {
     for (const k of p.kpis) if (k.expl) {
       this.api.explorer({ cube: k.expl.cube, mesures: k.expl.mesures, filtres: this.filtresDe(k.expl.cube) }).subscribe(r => this.expl.update(d => ({ ...d, [this.cleKpi(k)]: r })));
     }
+    for (const sp of p.panels) if (sp.q) this.appels.update(a => ({ ...a, [sp.titre]: '/pharma/api/analytics/' + sp.q }));
     for (const sp of p.panels) if (sp.expl) {
       const e = sp.expl, n = this.niveauDe(e);
       const filtres = this.filtresDe(e.cube, n.cle);
       if (e.rejets) filtres.push({ dim: 'Decision', hier: 'H1', niveau: 'Decision', cle: 'Rejetée' });
       if (n.parent && valide(e.cube, n.parent)) filtres.push({ dim: n.parent.dim, hier: n.parent.hier, niveau: n.parent.niveau, cle: n.parent.cle });
+      const prm = { cube: e.cube, dim: e.dim, hier: e.hier ?? 'H1', niveau: e.niveaux[n.d], mesures: e.mesures.join(','), filtres: JSON.stringify(filtres), ...(e.top ? { top: String(e.top) } : {}), tri: e.naturel ? 'naturel' : 'valeur', ...(n.d === 0 && e.queue ? { queue: String(e.queue) } : {}) };
+      this.appels.update(a => ({ ...a, [sp.titre]: '/pharma/api/explorer?' + new URLSearchParams(prm).toString() }));
       this.api.explorer({ cube: e.cube, dim: e.dim, hier: e.hier ?? 'H1', niveau: e.niveaux[n.d], mesures: e.mesures, filtres, top: e.top, tri: e.naturel ? 'naturel' : 'valeur', queue: n.d === 0 ? e.queue : undefined })
         .subscribe(r => this.expl.update(d => ({ ...d, [this.cleReq(sp)]: r })));
     }

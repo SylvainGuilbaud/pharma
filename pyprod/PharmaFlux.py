@@ -394,7 +394,7 @@ class ApiBS(BusinessService):
                 _, estime0 = flow.resume_commande(demande["pharmacie"], lignes)
                 acceptee, rejet = flow.controler_fonds(self, cibles[3], demande["pharmacie"], demande["canal"], estime0)
                 if not acceptee:
-                    flow.resultat_api(correlation, {"ok": False, "rejetee": True, "montant": round(estime0, 2), **rejet})
+                    flow.resultat_api(correlation, {"ok": False, "rejetee": True, "montant": round(estime0, 2), "session": str(self.iris_host_object._SessionId), **rejet})
                     return Status.OK()
             motifs, montant = flow.analyser_commande(demande["pharmacie"], lignes) if len(cibles) > 1 else ([], 0.0)
             circuit = demande.get("circuit")

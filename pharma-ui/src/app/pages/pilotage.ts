@@ -159,7 +159,9 @@ const ONGLETS: Record<Onglet, { titre: string; kpis: Kpi[]; panneaux: Panneau[] 
             @if (p.drill) { <button class="sec mini dim" (click)="ouvrirDimensions(p)" [title]="L('Afficher par une autre dimension du cube (ou clic droit sur un élément)', 'Show by another cube dimension (or right-click an item)')">⤵</button> }
             <button class="sec mini" (click)="agrandir(p)" [title]="agrandi() === p.id ? L('Revenir à la taille initiale (Échap)', 'Back to normal size (Esc)') : L('Afficher en grand', 'Enlarge')">{{ agrandi() === p.id ? '⤡' : '⤢' }}</button>
             <button class="sec mini" (click)="basculer(p)" [title]="mode(p) === 'graphique' ? L('Afficher le tableau de données', 'Show the data table') : L('Afficher le graphique', 'Show the chart')">{{ mode(p) === 'graphique' ? '▦' : '📊' }}</button>
+            <button class="sec mini" (click)="basculerMdx(p)" [title]="L('Afficher la requête MDX de ce composant', 'Show the MDX query of this component')">MDX</button>
             <button class="sec mini" (click)="basculerApi(p)" [title]="L('Afficher les API REST consommées par ce composant', 'Show the REST APIs used by this component')">API</button>
+            @if (!(p.pivot && !chemin(p).length) && !(p.drill && (chemin(p).length || axeLibre(p)))) { <button class="sec mini" (click)="analyzerMdx(p)" [title]="L('Ouvrir cette requête MDX dans l\\'Analyzer', 'Open this MDX query in the Analyzer')">↗</button> }
             @if (p.drill && (chemin(p).length || axeLibre(p))) { <button class="sec mini" (click)="analyzerDrill(p)" title="Analyzer">↗</button> }
             @if (p.pivot && !chemin(p).length) { <a [routerLink]="['/view']" [queryParams]="vq(analyzer(p.pivot), 'Analyzer · ' + p.pivot)" title="Analyzer" (click)="memoriser()">↗</a> }</header>
           @if (p.drill) {
@@ -174,6 +176,7 @@ const ONGLETS: Record<Onglet, { titre: string; kpis: Kpi[]; panneaux: Panneau[] 
               } @else { <small class="src">{{ L('Cliquez sur un élément pour le détailler (drill-down)', 'Click an item to drill down') }}{{ p.fenetre ? ' · ' + L('glissez sur le graphique pour choisir une fenêtre de temps', 'drag on the chart to select a time window') : '' }}</small> }
             </nav>
           }
+          @if (mdxOuvertes().has(p.id)) { <div class="api"><b>MDX</b><pre>{{ mdxTexte(p) }}</pre></div> }
           @if (apiOuvertes().has(p.id)) {
             <div class="api">
               @for (a of appels(p); track $index) { <div><b>{{ a.methode }}</b> <code>{{ a.url }}</code> <span class="src">{{ a.note }}</span>@if (a.corps) { <pre>{{ a.corps }}</pre> }</div> }
@@ -306,6 +309,21 @@ export class Pilotage implements OnInit, OnDestroy {
       this.memoriser();
       this.router.navigate(['/view'], { queryParams: vq(`${GATEWAY}/csp/healthshare/pharma/_DeepSee.UI.Analyzer.zen?PIVOT=${res.pivot}.pivot&$NAMESPACE=PHARMA`, 'Analyzer · ' + titre) });
     } catch (e) { this.erreurs.update(m => ({ ...m, [p.id]: String((e as Error)?.message ?? e) })); }
+  }
+  /** Panneaux dont la requête MDX est affichée. */
+  mdxOuvertes = signal<Set<string>>(new Set());
+  basculerMdx(p: Panneau) { this.mdxOuvertes.update(s => { const n = new Set(s); n.has(p.id) ? n.delete(p.id) : n.add(p.id); return n; }); }
+  /** Requête MDX exécutée par le panneau (celle que renvoie DeepSee pour un pivot ou un drill-down, sinon le MDX du panneau). */
+  mdxTexte(p: Panneau) { const g = this.donnees()[p.id]; return p.mdx && !p.pivot && !this.chemin(p).length && !this.axeLibre(p) ? this.avecFenetre(p.mdx) : g?.mdx ?? p.mdx ?? ''; }
+  /** Ouvre la requête MDX du panneau dans l'Analyzer : pivot enregistré en mode manuel (POST /pharma/api/pivot-mdx). */
+  async analyzerMdx(p: Panneau) {
+    const mdx = this.mdxTexte(p), m = /FROM \[(\w+)\]/i.exec(mdx), cube = ['PharmaVentes', 'PharmaStocks', 'PharmaFonds', 'PharmaControles'].find(c => c.toUpperCase() === m?.[1]?.toUpperCase());
+    if (!cube) return;
+    try {
+      const res = await firstValueFrom(this.http.post<{ pivot: string }>('/pharma/api/pivot-mdx', { cube, titre: p.titre, mdx }));
+      this.memoriser();
+      this.router.navigate(['/view'], { queryParams: vq(`${GATEWAY}/csp/healthshare/pharma/_DeepSee.UI.Analyzer.zen?PIVOT=${res.pivot}.pivot&$NAMESPACE=PHARMA`, 'Analyzer · ' + p.titre) });
+    } catch (e) { this.erreurs.update(m2 => ({ ...m2, [p.id]: String((e as Error)?.message ?? e) })); }
   }
   /** Panneaux dont la liste des API REST consommées est affichée. */
   apiOuvertes = signal<Set<string>>(new Set());

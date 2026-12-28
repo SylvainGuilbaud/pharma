@@ -54,7 +54,16 @@ interface Lien { label: string; url: string; }
           @for (l of liens.bpl; track l.label) { <a [routerLink]="['/view']" [queryParams]="vq(l.url, l.label)">{{ l.label }}</a> }</div>
         <ng-container [ngTemplateOutlet]="log" [ngTemplateOutletContext]="{ e: e('5') }" /></section>
       <!-- 6 -->
-      <section class="panel"><span class="n">6</span><h3>🧭 {{ L('Toutes les API', 'All APIs') }}</h3>
+      <section class="panel"><span class="n">6</span><h3>💶 {{ L('Contrôle de fonds (BPL)', 'Funds check (BPL)') }}</h3>
+        <p>{{ L("Avant d'être enregistrée, chaque commande passe par un BPL graphique qui interroge 3 applications financières simulées (comptes clients, budget global annuel, trésorerie) : acceptée, ou rejetée avec un motif.",
+          'Before being stored, every order goes through a graphical BPL that calls 3 simulated finance applications (customer accounts, annual global budget, treasury): accepted, or rejected with a reason.') }}</p>
+        <div class="acts"><button [disabled]="e('6').busy" (click)="commander('6', 'paracétamol', 2, undefined, 1)">1. {{ L('Commande acceptée', 'Accepted order') }}</button>
+          <button class="ko" [disabled]="e('6').busy" (click)="commander('6', 'paracétamol', 2, undefined, 29)">2. {{ L('Compte suspendu', 'Suspended account') }}</button>
+          <button class="ko" [disabled]="e('6').busy" (click)="commander('6', 'adalimumab', 30, undefined, 4)">3. {{ L('Plafond par commande dépassé', 'Order ceiling exceeded') }}</button></div>
+        <div class="acts">@for (l of liens.fonds; track l.label) { <a [routerLink]="['/view']" [queryParams]="vq(l.url, l.label)">{{ l.label }}</a> }<a routerLink="/pilotage">{{ L('Pilotage › Fonds (jauges)', 'Steering › Funds (gauges)') }}</a></div>
+        <ng-container [ngTemplateOutlet]="log" [ngTemplateOutletContext]="{ e: e('6') }" /></section>
+      <!-- 7 -->
+      <section class="panel"><span class="n">7</span><h3>🧭 {{ L('Toutes les API', 'All APIs') }}</h3>
         <p>{{ L("Swagger UI : l'ensemble des API REST de l'instance IRIS (connexion basic).", 'Swagger UI: every REST API of the IRIS instance (basic login).') }}</p>
         <div class="acts"><a class="btn" [routerLink]="['/view']" [queryParams]="vq(swagger, 'Swagger UI')">{{ L('Ouvrir Swagger UI', 'Open Swagger UI') }}</a></div></section>
     </div>
@@ -66,6 +75,7 @@ interface Lien { label: string; url: string; }
   styles: `
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(26rem, 100%), 1fr)); gap: 1rem; }
     .wl { margin-top: 1.2rem; } section { position: relative; } .n { position: absolute; right: 1rem; top: .4rem; font-size: 3.2rem; font-weight: 800; color: #e5edff; }
+    button.ko { background: #e0556b; }
     .acts { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; margin: .6rem 0; }
     a.btn { background: var(--blue); color: #fff; padding: .5rem 1rem; border-radius: 8px; text-decoration: none; font-weight: 600; }
     .line { font-size: .85rem; padding: .15rem 0; border-top: 1px dashed #e6ebf3; }`,
@@ -82,6 +92,9 @@ export class Scenarios {
                 { label: 'Analyzer · PharmaStocks', url: `${GATEWAY}/csp/healthshare/pharma/_DeepSee.UI.Analyzer.zen?CUBE=PharmaStocks.cube&$NAMESPACE=PHARMA` }] as Lien[],
     /** Pivot « Pharma/Pivots/V_Commandes_Minute » (src/Pharma/Analytics) : ventes d'aujourd'hui par heure:minute, pour retrouver la commande qu'on vient de passer. */
     minute: { label: L('Analyzer · ventes par minute', 'Analyzer · sales per minute'), url: `${GATEWAY}/csp/healthshare/pharma/_DeepSee.UI.Analyzer.zen?PIVOT=Pharma/Pivots/V_Commandes_Minute.pivot&$NAMESPACE=PHARMA` } as Lien,
+    fonds: [{ label: L('Voir le BPL de contrôle de fonds', 'Open the funds-check BPL'), url: `${GATEWAY}/csp/healthshare/pharma/EnsPortal.BPLEditor.zen?BP=Pharma.BPL.ControleFonds.bpl&$NAMESPACE=PHARMA` },
+            { label: 'Analyzer · PharmaControles', url: `${GATEWAY}/csp/healthshare/pharma/_DeepSee.UI.Analyzer.zen?CUBE=PharmaControles.cube&$NAMESPACE=PHARMA` },
+            { label: 'Analyzer · PharmaFonds', url: `${GATEWAY}/csp/healthshare/pharma/_DeepSee.UI.Analyzer.zen?CUBE=PharmaFonds.cube&$NAMESPACE=PHARMA` }] as Lien[],
     bpl: [{ label: L('Voir le BPL graphique', 'Open the graphical BPL'), url: `${GATEWAY}/csp/healthshare/pharma/EnsPortal.BPLEditor.zen?BP=Pharma.BPL.ValidationDeuxNiveaux.bpl&$NAMESPACE=PHARMA` }] as Lien[],
   };
   private readonly etats = signal<Record<string, Etat>>({});
@@ -98,11 +111,11 @@ export class Scenarios {
     this.set('1', () => ({ logs: [`+${b.commandes - a.commandes} ${L('commandes', 'orders')}, +${b.statutsAvances - a.statutsAvances} ${L('statuts avancés', 'status changes')}, +${b.receptions - a.receptions} ${L('réceptions', 'receipts')} (10 s)`] }));
   }
 
-  async commander(k: string, produit: string, qte: number, circuit?: string) {
+  async commander(k: string, produit: string, qte: number, circuit?: string, pharmacie?: number) {
     this.set(k, () => ({ logs: [], busy: true }));
     try {
       const [prods, pharm] = await Promise.all([firstValueFrom(this.api.catalogue(produit, 1)), firstValueFrom(this.api.pharmacies())]);
-      const body: Record<string, unknown> = { pharmacie: pharm[0].id, canal: 'Portail', lignes: [{ produit: prods[0].id, quantite: qte }] };
+      const body: Record<string, unknown> = { pharmacie: pharmacie ?? pharm[0].id, canal: 'Portail', lignes: [{ produit: prods[0].id, quantite: qte }] };
       if (circuit) body['circuit'] = circuit;
       const r = await firstValueFrom(this.api.commander(body as never));
       const b = r.body as ReponseCommande;
@@ -114,7 +127,9 @@ export class Scenarios {
                       `PharmaVentes cube: order #${c.id} at ${hm}. In the Analyzer (“sales per minute” link), find the ${hm} row (or filter Order hour › Hour:minute = ${hm}) (a cell listing is capped at 1000 rows, the oldest of the selection).`));
       }
       this.set(k, e => ({ ...e, busy: false, session: b.session ? String(b.session) : undefined, trace: b.traceUrl ? GATEWAY + b.traceUrl : undefined }));
-    } catch (x: unknown) { const h = x as { status?: number; error?: { erreur?: string; application?: string } }; this.log(k, `${L('Erreur', 'Error')} ${h.status ?? ''} ${h.error?.erreur ?? ''}${h.error?.application ? ' · ' + h.error.application : ''}`); this.set(k, e => ({ ...e, busy: false })); }
+    } catch (x: unknown) { const h = x as { status?: number; error?: { erreur?: string; application?: string; resteBudget?: number; montantEstime?: number; session?: string; traceUrl?: string } };
+      this.log(k, `${L('Erreur', 'Error')} ${h.status ?? ''} ${h.error?.erreur ?? ''}${h.error?.application ? ' · ' + h.error.application : ''}${h.error?.montantEstime !== undefined ? ` · ${h.error.montantEstime} € ${L('demandés', 'requested')}, ${L('reste du budget', 'budget left')} ${h.error.resteBudget} €` : ''}`);
+      this.set(k, e => ({ ...e, busy: false, session: h.error?.session, trace: h.error?.traceUrl ? GATEWAY + h.error.traceUrl : e.trace })); }
   }
 
   /** Cherche la tâche de la session chez l'utilisateur (elle apparaît après quelques instants) et la valide. */

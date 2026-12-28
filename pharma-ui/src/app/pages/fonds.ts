@@ -1,5 +1,10 @@
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
-import { catchError, forkJoin, of } from 'rxjs';
+import { HttpClient } from '@angular/common/http';
+import { Router } from '@angular/router';
+import { catchError, firstValueFrom, forkJoin, of } from 'rxjs';
+import { GATEWAY } from '../api';
+import { Retour } from '../retour';
+import { vq } from './view';
 import { DeepSee, Grille } from '../deepsee';
 import { L, LOCALE } from '../i18n';
 
@@ -24,7 +29,16 @@ const lignes = (g: Grille | null): Ligne[] => (g?.lignes ?? []).map(l => ({ nom:
       <header>
         <h3>💶 {{ L('Fonds disponibles dans l\\'année', 'Funds available this year') }} · {{ annee }}</h3>
         <span class="src">MDX · PharmaFonds · {{ L('jour', 'day') }} {{ jour }}/{{ jours }}</span>
+        <button class="sec mini" (click)="mdxJauges.set(!mdxJauges())" [title]="L('Afficher les requêtes MDX de ce composant', 'Show the MDX queries of this component')">MDX</button>
+        <button class="sec mini" (click)="analyzer(false)" [title]="L('Ouvrir la requête par groupement dans l\\'Analyzer', 'Open the per-group query in the Analyzer')">↗</button>
+        <button class="sec mini" (click)="apiJauges.set(!apiJauges())" [title]="L('Afficher les API REST consommées par ce composant', 'Show the REST APIs used by this component')">API</button>
       </header>
+      @if (mdxJauges()) { <div class="api"><b>MDX</b>@for (a of appels(false); track $index) { <pre>{{ mdxDe(a.corps) }}</pre> }</div> }
+      @if (apiJauges()) {
+        <div class="api">
+          @for (a of appels(false); track $index) { <div><b>POST</b> <code>{{ a.url }}</code> <span class="src">{{ a.note }}</span><pre>{{ a.corps }}</pre></div> }
+        </div>
+      }
       <p class="muted">{{ L('Chaque jauge montre ce qui reste du budget annuel. Le trait noir indique la part de l\\'année qui reste à courir : sous ce trait, le reste ne couvre plus la consommation attendue jusqu\\'au 31 décembre.',
         'Each gauge shows what is left of the annual budget. The black tick marks the share of the year still to run: below it, what is left no longer covers the expected consumption until 31 December.') }}</p>
       @if (erreur()) { <p class="error">{{ erreur() }}</p> }
@@ -50,7 +64,16 @@ const lignes = (g: Grille | null): Ligne[] => (g?.lignes ?? []).map(l => ({ nom:
       <header>
         <h3>{{ L('Clients et filiales', 'Customers and subsidiaries') }}@if (groupement()) { · {{ groupement() }} <button class="sec mini" (click)="groupement.set(null); charger()">✕</button> }</h3>
         <span class="src">{{ visibles().length }} / {{ clients().length }}</span>
+        <button class="sec mini" (click)="mdxClients.set(!mdxClients())" [title]="L('Afficher la requête MDX de ce composant', 'Show the MDX query of this component')">MDX</button>
+        <button class="sec mini" (click)="analyzer(true)" [title]="L('Ouvrir cette requête dans l\\'Analyzer', 'Open this query in the Analyzer')">↗</button>
+        <button class="sec mini" (click)="apiClients.set(!apiClients())" [title]="L('Afficher les API REST consommées par ce composant', 'Show the REST APIs used by this component')">API</button>
       </header>
+      @if (mdxClients()) { <div class="api"><b>MDX</b>@for (a of appels(true); track $index) { <pre>{{ mdxDe(a.corps) }}</pre> }</div> }
+      @if (apiClients()) {
+        <div class="api">
+          @for (a of appels(true); track $index) { <div><b>POST</b> <code>{{ a.url }}</code> <span class="src">{{ a.note }}</span><pre>{{ a.corps }}</pre></div> }
+        </div>
+      }
       <div class="outils">
         <input type="search" [placeholder]="L('Rechercher un client ou une ville', 'Search a customer or city')" [value]="q()" (input)="q.set($any($event.target).value)" />
         <span class="pastilles">
@@ -79,6 +102,7 @@ const lignes = (g: Grille | null): Ligne[] => (g?.lignes ?? []).map(l => ({ nom:
     .panel { margin-bottom: 1rem; }
     header { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem .6rem; } header h3 { margin: 0 0 .6rem; flex: 1 1 12rem; min-width: 0; }
     .src { color: #8793a6; font-size: .72rem; font-weight: 600; } button.mini { padding: .1rem .5rem; font-size: .8rem; }
+    .api { background: #f6f8fc; border-radius: 8px; padding: .5rem .7rem; margin-bottom: .6rem; font-size: .8rem; } .api pre { margin: .2rem 0 .5rem; white-space: pre-wrap; word-break: break-word; } .api b { color: #1d4ed8; }
     .jauges { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .8rem; }
     .jauge { display: grid; justify-items: center; gap: .1rem; padding: .6rem .4rem .7rem; background: #f6f8fc; color: #0b2545; border: 2px solid transparent; border-radius: 14px; cursor: pointer; font: inherit; }
     .jauge:hover { background: #eef3fb; } .jauge.sel { border-color: var(--blue); background: #eaf1ff; } .jauge.total { background: #0b2545; color: #fff; } .jauge.total small { color: #c7d1e0; }
@@ -90,7 +114,7 @@ const lignes = (g: Grille | null): Ligne[] => (g?.lignes ?? []).map(l => ({ nom:
     .pastilles { display: flex; flex-wrap: wrap; gap: .4rem; } .pastilles button { padding: .25rem .8rem; font-size: .85rem; }
     .scroll { max-height: 26rem; overflow: auto; }
     table { width: 100%; border-collapse: collapse; font-size: .88rem; } th, td { padding: .35rem .5rem; border-bottom: 1px solid #eef2f8; text-align: left; white-space: nowrap; }
-    th { position: sticky; top: 0; background: #fff; } th.n, td.n { text-align: right; font-variant-numeric: tabular-nums; }
+    th { position: sticky; top: 0; z-index: 1; background: #fff; } th.n, td.n { text-align: right; font-variant-numeric: tabular-nums; }
     .barre { min-width: 11rem; } td.barre { display: flex; align-items: center; gap: .5rem; border-bottom: 1px solid #eef2f8; } td.barre small { color: #5b6b82; min-width: 3.2rem; text-align: right; font-variant-numeric: tabular-nums; }
     .rail { position: relative; flex: 1; height: .7rem; background: #dfe5ef; border-radius: 6px; overflow: visible; } .plein { height: 100%; border-radius: 6px; min-width: 2px; }
     .trait { position: absolute; top: -.2rem; bottom: -.2rem; width: 3px; background: #0b2545; border-radius: 2px; }
@@ -124,10 +148,43 @@ export class Fonds implements OnInit, OnDestroy {
   ngOnInit() { this.charger(); this.timer = setInterval(() => this.charger(), 10000); }
   ngOnDestroy() { clearInterval(this.timer); }
 
+  apiJauges = signal(false); apiClients = signal(false); mdxJauges = signal(false); mdxClients = signal(false);
+  private readonly http = inject(HttpClient);
+  private readonly router = inject(Router);
+  private readonly retour = inject(Retour);
+  /** Mémorise l'écran d'origine (onglet Fonds du Pilotage, ou profil Direction financière des tableaux de bord) pour le bouton « Retour » de l'Analyzer. */
+  private memoriser() {
+    const url = this.router.url.split('?')[0];
+    if (url === '/pilotage') this.retour.memoriser('Pilotage › Fonds', { pilotage: { onglet: 'fonds', chemins: {}, modes: {}, fenetre: null, detail: null } });
+    else if (url === '/dashboard') this.retour.memoriser('Tableaux de bord › ' + L('Direction financière', 'Finance'), { dashboard: { profil: 'finance' } });
+  }
+  mdxDe(corps: string): string { return (JSON.parse(corps) as { MDX: string }).MDX; }
+  /** Ouvre dans l'Analyzer la requête par groupement (jauges) ou par client (liste) : pivot enregistré en mode manuel (POST /pharma/api/pivot-mdx). */
+  async analyzer(clients: boolean) {
+    const mdx = this.mdxDe(this.appels(clients).at(-1)!.corps), titre = clients ? L('Fonds par client', 'Funds per customer') : L('Fonds par groupement', 'Funds per group');
+    try {
+      const res = await firstValueFrom(this.http.post<{ pivot: string }>('/pharma/api/pivot-mdx', { cube: 'PharmaFonds', titre, mdx }));
+      this.memoriser();
+      this.router.navigate(['/view'], { queryParams: vq(`${GATEWAY}/csp/healthshare/pharma/_DeepSee.UI.Analyzer.zen?PIVOT=${res.pivot}.pivot&$NAMESPACE=PHARMA`, 'Analyzer · ' + titre) });
+    } catch (e) { this.erreur.set(String((e as Error)?.message ?? e)); }
+  }
+  private readonly URL = '/api/deepsee/v3/PHARMA/Data/MDXExecute';
+  private contexte(client: boolean) { const g = this.groupement(); return g && client ? `(${AN},${DeepSee.membre({ dim: 'Groupement', hier: 'H1', niveau: 'Groupement', cle: g })})` : `(${AN})`; }
+  private mdx(axe: string, ctx: string) { return `SELECT ${MES} ON 0${axe} FROM [PharmaFonds] WHERE ${ctx}`; }
+  private readonly AXE_G = ', NON EMPTY [Groupement].[H1].[Groupement].Members ON 1';
+  private readonly AXE_C = ', NON EMPTY [Pharmacie].[H1].[Pharmacie].Members ON 1';
+  /** API REST DeepSee consommées (rafraîchies toutes les 10 s) : requêtes MDX envoyées à MDXExecute. */
+  appels(clients: boolean) {
+    const j = (m: string) => JSON.stringify({ MDX: m }, null, 2);
+    return clients
+      ? [{ url: this.URL, note: L('clients et filiales du groupement choisi (ou tous)', 'customers and subsidiaries of the chosen group (or all)'), corps: j(this.mdx(this.AXE_C, this.contexte(true))) }]
+      : [{ url: this.URL, note: L('jauge « Tous les groupements » (total)', '"All groups" gauge (total)'), corps: j(this.mdx('', this.contexte(false))) },
+         { url: this.URL, note: L('une jauge par groupement', 'one gauge per group'), corps: j(this.mdx(this.AXE_G, this.contexte(false))) }];
+  }
+
   charger() {
-    const g = this.groupement(), tout = `(${AN})`, clients = g ? `(${AN},${DeepSee.membre({ dim: 'Groupement', hier: 'H1', niveau: 'Groupement', cle: g })})` : tout;
-    const run = (axe: string, ctx: string) => this.ds.mdx(`SELECT ${MES} ON 0${axe} FROM [PharmaFonds] WHERE ${ctx}`).pipe(catchError(e => { this.erreur.set(String(e?.message ?? e)); return of(null); }));
-    forkJoin([run('', tout), run(', NON EMPTY [Groupement].[H1].[Groupement].Members ON 1', tout), run(', NON EMPTY [Pharmacie].[H1].[Pharmacie].Members ON 1', clients)]).subscribe(([t, gr, cl]) => {
+    const run = (m: string) => this.ds.mdx(m).pipe(catchError(e => { this.erreur.set(String(e?.message ?? e)); return of(null); }));
+    forkJoin([run(this.mdx('', this.contexte(false))), run(this.mdx(this.AXE_G, this.contexte(false))), run(this.mdx(this.AXE_C, this.contexte(true)))]).subscribe(([t, gr, cl]) => {
       if (t && gr && cl) this.erreur.set('');
       if (t) this.total.set(lignes(t)[0] ?? null);
       if (gr) this.groupes.set(lignes(gr));

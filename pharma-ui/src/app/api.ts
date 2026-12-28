@@ -24,11 +24,11 @@ export interface ReponseCommande {
   commande?: number; lignes?: number; statut?: string; circuit?: string; niveaux?: number; montantEstime?: number; motifs?: string[]; session?: string; traceUrl?: string; erreur?: string; motif?: string; application?: string; resteBudget?: number;
 }
 
-export interface Analytique { colonnes: string[]; lignes: { libelle: string; valeurs: number[] }[]; }
+export interface Analytique { colonnes: string[]; lignes: { libelle: string; valeurs: number[] }[]; /** requête MDX (cube) ou SQL (état opérationnel) exécutée par l'API */ mdx?: string; sql?: string; }
 export interface Simulation { actif: number; intervalleMessageSecondes: number; intervalleWorkflowSecondes: number; commandes: number; workflows: number; prochainWorkflowDans: number; }
 
 export interface Membre { libelle: string; cle: string; valeurs: number[]; }
-export interface Exploration { colonnes: string[]; lignes: Membre[]; }
+export interface Exploration { colonnes: string[]; lignes: Membre[]; mdx?: string; }
 export interface FiltreMdx { dim: string; hier: string; niveau: string; cle: string; }
 export interface ListingSource { colonnes: string[]; lignes: (string | number)[][]; total: number | ''; max: number; }
 export interface DerniereCommande { id: number; dateHeure: string; pharmacie: string; canal: string; statut: string; departement?: string | number; agence?: string; montant: number; session: number | ''; traceUrl?: string; }

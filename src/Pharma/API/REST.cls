@@ -284,7 +284,8 @@ ClassMethod PivotMdx() As %Status
 	If tBody="" Quit ..Erreur(..#HTTP400BADREQUEST,"Corps JSON invalide")
 	Set tCube=tBody.cube
 	If '$LISTFIND($LISTBUILD("PharmaVentes","PharmaStocks","PharmaFonds","PharmaControles"),tCube) Quit ..Erreur(..#HTTP400BADREQUEST,"Cube inconnu")
-	If $EXTRACT(tBody.mesure,1,12)'="[Measures].[" Quit ..Erreur(..#HTTP400BADREQUEST,"Mesure invalide")
+	If (tBody.mdx="")&&($EXTRACT(tBody.mesure,1,12)'="[Measures].[") Quit ..Erreur(..#HTTP400BADREQUEST,"Mesure invalide")
+	If (tBody.mdx'="")&&($ZCONVERT($EXTRACT($ZSTRIP(tBody.mdx,"<W"),1,6),"U")'="SELECT") Quit ..Erreur(..#HTTP400BADREQUEST,"Seules les requêtes SELECT sont acceptées")
 	Set tNom="Q_"_$ZCRC(tBody.%ToJSON(),7)
 	Set tFull="Pharma/Questions/"_tNom_".pivot"
 	// accès par l'API de la bibliothèque DeepSee (les utilisateurs du portail n'ont pas de droit SQL sur les tables DeepSee)
@@ -295,33 +296,38 @@ ClassMethod PivotMdx() As %Status
 	Set tPivot.name=tNom,tPivot.folderName="Pharma/Questions",tPivot.title=$EXTRACT(tBody.titre,1,200),tPivot.cubeName=$ZCONVERT(tCube,"U")
 	Set tPivot.shared=1,tPivot.mdx="",tPivot.userMDX="",tPivot.manualMode=0
 	Do tPivot.rowLevels.Clear(),tPivot.columnLevels.Clear(),tPivot.measures.Clear(),tPivot.filters.Clear()
-	If tBody.lignes'="" {
-		Set tL=##class(%DeepSee.Dashboard.PivotLevel).%New(),tL.spec=tBody.lignes.spec
-		If +tBody.lignes.tete { Set tL.headEnabled=1,tL.headCount=+tBody.lignes.tete }
-		If tBody.lignes.ordre'="" { Set tL.orderEnabled=1,tL.orderExpression=tBody.mesure,tL.orderDirection=tBody.lignes.ordre }
-		Do tPivot.rowLevels.Insert(tL)
-	}
-	If tBody.colonnes'="" {
-		Set tC=##class(%DeepSee.Dashboard.PivotLevel).%New(),tC.spec=tBody.colonnes
-		Do tPivot.columnLevels.Insert(tC)
-	}
-	If $ISOBJECT(tBody.mesures) {
-		// plusieurs mesures : [{spec,text}]
-		Set tIt=tBody.mesures.%GetIterator()
-		While tIt.%GetNext(.tK,.tMe) {
-			If $EXTRACT(tMe.spec,1,12)'="[Measures].[" Continue
-			Set tM=##class(%DeepSee.Dashboard.PivotLevel).%New(),tM.spec=tMe.spec,tM.text=tMe.text
+	If tBody.mdx'="" {
+		// requête MDX brute (widget sans structure Analyzer) : pivot en mode manuel
+		Set tPivot.userMDX=tBody.mdx,tPivot.manualMode=1
+	} Else {
+		If tBody.lignes'="" {
+			Set tL=##class(%DeepSee.Dashboard.PivotLevel).%New(),tL.spec=tBody.lignes.spec
+			If +tBody.lignes.tete { Set tL.headEnabled=1,tL.headCount=+tBody.lignes.tete }
+			If tBody.lignes.ordre'="" { Set tL.orderEnabled=1,tL.orderExpression=tBody.mesure,tL.orderDirection=tBody.lignes.ordre }
+			Do tPivot.rowLevels.Insert(tL)
+		}
+		If tBody.colonnes'="" {
+			Set tC=##class(%DeepSee.Dashboard.PivotLevel).%New(),tC.spec=tBody.colonnes
+			Do tPivot.columnLevels.Insert(tC)
+		}
+		If $ISOBJECT(tBody.mesures) {
+			// plusieurs mesures : [{spec,text}]
+			Set tIt=tBody.mesures.%GetIterator()
+			While tIt.%GetNext(.tK,.tMe) {
+				If $EXTRACT(tMe.spec,1,12)'="[Measures].[" Continue
+				Set tM=##class(%DeepSee.Dashboard.PivotLevel).%New(),tM.spec=tMe.spec,tM.text=tMe.text
+				Do tPivot.measures.Insert(tM)
+			}
+		} Else {
+			Set tM=##class(%DeepSee.Dashboard.PivotLevel).%New(),tM.spec=tBody.mesure,tM.text=tBody.mesureTexte
 			Do tPivot.measures.Insert(tM)
 		}
-	} Else {
-		Set tM=##class(%DeepSee.Dashboard.PivotLevel).%New(),tM.spec=tBody.mesure,tM.text=tBody.mesureTexte
-		Do tPivot.measures.Insert(tM)
-	}
-	If $ISOBJECT(tBody.filtres) {
-		Set tIt=tBody.filtres.%GetIterator()
-		While tIt.%GetNext(.tK,.tF) {
-			Set tFi=##class(%DeepSee.Dashboard.PivotLevel).%New(),tFi.spec=tF.spec,tFi.key=tF.key,tFi.text=tF.text,tFi.value=tF.text
-			Do tPivot.filters.Insert(tFi)
+		If $ISOBJECT(tBody.filtres) {
+			Set tIt=tBody.filtres.%GetIterator()
+			While tIt.%GetNext(.tK,.tF) {
+				Set tFi=##class(%DeepSee.Dashboard.PivotLevel).%New(),tFi.spec=tF.spec,tFi.key=tF.key,tFi.text=tF.text,tFi.value=tF.text
+				Do tPivot.filters.Insert(tFi)
+			}
 		}
 	}
 	Set tSC=tPivot.%Save()
@@ -409,7 +415,7 @@ ClassMethod PasserCommande() As %Status
 	If tObj.ok,tObj.enValidation {
 		Quit ..Reponse({"statut":"En validation","circuit":(tObj.circuit),"niveaux":(tObj.niveaux),"montantEstime":(tObj.montant),"motifs":(tObj.motifs),"session":(tObj.session),"traceUrl":("/csp/healthshare/pharma/EnsPortal.VisualTrace.zen?SESSIONID="_tObj.session),"suivi":("/pharma/api/validations")},"202 Accepted")
 	}
-	If tObj.rejetee Quit ..Reponse({"statut":"Rejetée","erreur":("Commande rejetée : "_tObj.motifLibelle),"motif":(tObj.motif),"application":(tObj.etape),"montantEstime":(tObj.montant),"resteBudget":(tObj.reste)},"422 Unprocessable Entity")
+	If tObj.rejetee Quit ..Reponse({"statut":"Rejetée","erreur":("Commande rejetée : "_tObj.motifLibelle),"motif":(tObj.motif),"application":(tObj.etape),"montantEstime":(tObj.montant),"resteBudget":(tObj.reste),"session":(tObj.session),"traceUrl":("/csp/healthshare/pharma/EnsPortal.VisualTrace.zen?SESSIONID="_tObj.session)},"422 Unprocessable Entity")
 	If 'tObj.ok Quit ..Erreur("422 Unprocessable Entity",$SELECT(tObj.%IsDefined("erreur"):tObj.erreur,1:"Aucune ligne n'a pu être servie (ruptures)"))
 	Quit ..Reponse({"commande":(tObj.commande),"lignes":(tObj.lignes),"statut":"Reçue"},..#HTTP201CREATED)
 }
@@ -583,7 +589,7 @@ ClassMethod Analytique(pRequete As %String) As %Status
 				Do tLignes.%Push({"libelle":(tR.libelle),"valeurs":(tV)})
 			}
 		}
-		Quit ..Reponse({"colonnes":(tCols),"lignes":(tLignes)})
+		Quit ..Reponse({"colonnes":(tCols),"lignes":(tLignes),"sql":(tSQL)})
 	}
 	Set tRS=##class(%DeepSee.ResultSet).%New()
 	Set tSC=tRS.%PrepareMDX(tMDX) If $$$ISERR(tSC) Quit tSC
@@ -598,7 +604,7 @@ ClassMethod Analytique(pRequete As %String) As %Status
 		For j=1:1:tNbC { Set tX=tRS.%GetOrdinalValue(j,i) Do tV.%Push($SELECT(tX="":0,1:+tX)) }
 		Do tLignes.%Push({"libelle":($GET(tL(1),$GET(tL))),"valeurs":(tV)})
 	}
-	Quit ..Reponse({"colonnes":(tCols),"lignes":(tLignes)})
+	Quit ..Reponse({"colonnes":(tCols),"lignes":(tLignes),"mdx":(tMDX)})
 }
 
 /// Identifiant MDX sûr (dimension, hiérarchie, niveau, mesure) : lettres, chiffres et _ seulement.
@@ -657,7 +663,7 @@ ClassMethod Explorer() As %Status
 		For j=1:1:tNbC { Set tX=tRS.%GetOrdinalValue(j,i) Do tV.%Push($SELECT(tX="":0,1:+tX)) }
 		Do tLignes.%Push({"libelle":(tLib),"cle":(tKey),"valeurs":(tV)})
 	}
-	Quit ..Reponse({"colonnes":(tCols),"lignes":(tLignes)})
+	Quit ..Reponse({"colonnes":(tCols),"lignes":(tLignes),"mdx":(tMDX)})
 }
 
 /// GET /explorer-listing : lignes des tables sources (listing « Détail » du cube) pour les filtres courants, les plus récentes d'abord.
