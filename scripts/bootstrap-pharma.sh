@@ -98,6 +98,15 @@ set sc=$system.OBJ.Load("/src/Pharma/BPL/ControleFonds.cls","ck") write "BPL Con
 set sc=$system.OBJ.Import("/src/Pharma/Analytics","ck") write "Pivots et tableaux de bord : ",$select(sc:"OK",1:$system.Status.GetErrorText(sc)),!
 OS
 fi
+
+# --- 3c. KPI DeepSee (idempotent) : Pharma.KPI.Fonds / Rejets / Stocks / Controle (tableau de bord « Indicateurs » importé avec Analytics)
+if need PHARMA "$(classexists Pharma.KPI.Fonds)&&$(classexists Pharma.KPI.Controle)"; then
+  log "3c. KPI DeepSee"
+  os PHARMA <<'OS'
+set sc=$system.OBJ.Import("/src/Pharma/KPI","ck/recursive") write "KPI : ",$select(sc:"OK",1:$system.Status.GetErrorText(sc)),!
+set sc=$system.OBJ.Import("/src/Pharma/Analytics","ck") write "Tableaux de bord : ",$select(sc:"OK",1:$system.Status.GetErrorText(sc)),!
+OS
+fi
 nb="$(qsql PHARMA "SELECT COUNT(*) FROM Pharma_Fin.Budget")"
 if [ "${nb:-0}" = 0 ]; then
   log "3b. budgets annuels et cubes PharmaFonds / PharmaControles"

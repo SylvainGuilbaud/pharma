@@ -55,7 +55,7 @@ const SEUIL_VALIDATION = 3000, SEUIL_BPL = 10000;
         </p>
       </div>
     }
-    @if (err()) { <p class="error">{{ err() }}</p> }`,
+    @if (err()) { <p class="error">{{ err() }}@if (trace()) { · <a [routerLink]="['/view']" [queryParams]="vq(gw + trace(), 'Visual Trace')">🔍 {{ t.openTrace }}</a> }</p> }`,
   styles: `.total { font-size: 1.1rem; margin: .6rem 0 .2rem; } .seuil { color: #0d6b4a; margin: 0 0 .4rem; } .seuil.over { color: #a1212f; font-weight: 600; } .panel { margin-bottom: 1rem; } .panel button { margin-right: .5rem; } .form { display: flex; gap: 1rem; flex-wrap: wrap; }
     label { display: grid; gap: .2rem; font-size: .85rem; } .hit { padding: .3rem 0; } .hit.rup { opacity: .5; } .etat { display: inline-block; min-width: 6rem; text-align: center; font-size: .75rem; border-radius: 999px; padding: .05rem .5rem; margin-right: .4rem; background: #d8f3e8; color: #0d6b4a; } .etat.tendu { background: #fdecc8; color: #8a5a00; } .etat.rupt { background: #fadadd; color: #a1212f; } .nb { margin: .3rem 0 0; } .hits { max-height: 11rem; overflow-y: auto; border: 1px solid #d8dee9; border-radius: 8px; padding: .2rem .7rem; margin: .3rem 0 .8rem; background: #fff; }`,
 })
@@ -63,7 +63,7 @@ export class Order {
   private readonly api = inject(Api);
   protected readonly t = T; protected readonly gw = GATEWAY; protected readonly vq = vq;
   pharmacies = signal<Pharmacie[]>([]); found = signal<Dispo[]>([]); basket = signal<Ligne[]>([]);
-  rep = signal<ReponseCommande | null>(null); err = signal(''); busy = signal(false);
+  rep = signal<ReponseCommande | null>(null); err = signal(''); trace = signal(''); busy = signal(false);
   pharmacie = 1; canal = 'Portail'; circuit = ''; q = '';
 
   constructor() { this.api.pharmacies().subscribe(p => { this.pharmacies.set(p); if (p.length) this.pharmacie = p[0].id; this.search(); }); }
@@ -84,12 +84,12 @@ export class Order {
     this.api.disponibilites(this.pharmacie, nom, 1).subscribe(r => { if (!r.length) { this.err.set(this.t.noProduct); return; } this.err.set(''); this.basket.set([{ produit: r[0].produit, nom: r[0].nom, quantite: n, prix: r[0].prix }]); this.circuit = circuit; });
   }
   send() {
-    this.busy.set(true); this.err.set('');
+    this.busy.set(true); this.err.set(''); this.trace.set('');
     const body: any = { pharmacie: this.pharmacie, canal: this.canal, lignes: this.basket().map(l => ({ produit: l.produit, quantite: l.quantite })) };
     if (this.circuit) body.circuit = this.circuit;
     this.api.commander(body).subscribe({
       next: r => { this.busy.set(false); this.rep.set(r.body); this.basket.set([]); },
-      error: e => { this.busy.set(false); this.err.set(`${this.t.error} ${e.status} ${e.error?.erreur ?? ''}`); },
+      error: e => { this.busy.set(false); this.err.set(`${this.t.error} ${e.status} ${e.error?.erreur ?? ''}`); this.trace.set(e.error?.traceUrl ?? ''); },
     });
   }
 }

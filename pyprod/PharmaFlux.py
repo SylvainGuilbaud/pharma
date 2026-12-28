@@ -419,7 +419,7 @@ class ApiBS(BusinessService):
             message = CommandeMsg(pharmacie=demande["pharmacie"], canal=demande["canal"], lignes=lignes, panier=json.dumps(lignes, ensure_ascii=False), pharmacie_nom=nom, description=flow.texte_commande(lignes), montant_estime=estime)
             status, resultat = flow.sync_call(self, cibles[0], message)
             ok = flow.is_ok(status) and resultat is not None and resultat.commande
-            flow.resultat_api(correlation, {"ok": bool(ok), "commande": resultat.commande if resultat else 0, "lignes": resultat.lignes if resultat else 0})
+            flow.resultat_api(correlation, {"ok": bool(ok), "commande": resultat.commande if resultat else 0, "lignes": resultat.lignes if resultat else 0, "session": str(self.iris_host_object._SessionId)})
             return status
         except Exception as e:
             IRISLog.Error(f"ApiBS.OnProcessInput : {e}")

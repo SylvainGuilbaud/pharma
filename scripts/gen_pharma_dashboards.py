@@ -17,6 +17,36 @@ from gen_dashboards import Widget, dashboard, measure, pivot   # noqa: E402
 OUT = Path(__file__).resolve().parent.parent / "src" / "Pharma" / "Analytics"
 gd.PIVOT_DIR, gd.DASH_DIR = "Pharma/Pivots", "Pharma"         # les fabriques lisent ces constantes à chaque appel
 
+
+class KpiWidget:
+    """Widget alimenté par un KPI (``Pharma/KPI/*.kpi``) : tableau de scores (``scorecard``) ou compteur (``meter``, aiguille).
+
+    ``props`` = [(propriété du KPI, libellé, affichage, seuil bas, seuil haut, échelle basse, échelle haute)] : les seuils colorent le voyant / l'aiguille
+    (vert < seuil bas ≤ orange < seuil haut ≤ rouge), l'échelle borne le compteur. Les seuils ne se déclarent pas dans la classe KPI mais ici, par propriété."""
+
+    def __init__(self, name, title, kpi, kind, row, col, rows, cols, props, filters=()):
+        self.name, self.title, self.kpi, self.kind = name, title, kpi, kind
+        self.row, self.col, self.rows, self.cols, self.props, self.filters = row, col, rows, cols, props, filters
+
+    def xml(self):
+        from html import escape as esc
+        wtype, subtype = ("scoreCardWidget", "regular") if self.kind == "scorecard" else ("meter", self.kind)
+        out = [f'<widget name="{esc(self.name)}" type="{wtype}" subtype="{subtype}" subtypeClass="" title="{esc(self.title, quote=True)}" '
+               f'dataSource="Pharma/KPI/{self.kpi}.kpi" dataLink="" drillDownDataSource="" width="200" height="200" sidebarContent="" showSidebar="false" '
+               f'sidebarWidth="" maximized="false" homeRowL="{self.row}" homeColL="{self.col}" colSpanL="{self.cols}" rowSpanL="{self.rows}" showToolbar="true" '
+               f'showToolbarBottomBorder="true" showToolbarOnlyWhenMaximized="false" colorToolbar="#F0F0F0" opacityToolbar="1" backgroundColor="#F0F0F0" '
+               f'opacity="1" theme="" dataColorList="">']
+        for flt, label in self.filters:
+            out.append(f'<control name="" action="applyFilter" target="" targetProperty="{esc(flt, quote=True)}" location="widget" type="dropdown" controlClass="" '
+                       f'label="{esc(label, quote=True)}" title="" value="" text="" readOnly="false" valueList="" displayList="" activeWhen="">'
+                       f'<valueRequired>false</valueRequired></control>')
+        for prop, label, display, lo, hi, rmin, rmax in self.props:
+            out.append(f'<dataProperty name="{esc(prop)}" label="{esc(label, quote=True)}" width="" align="" subtype="" style="" display="{display}" format="" '
+                       f'showAs="" valueColumn="false" summary="" summaryValue="" dataValue="{esc(prop)}" targetValue="" thresholdLower="{lo}" thresholdUpper="{hi}" '
+                       f'rangeLower="{rmin}" rangeUpper="{rmax}" baseValue="" override=""></dataProperty>')
+        return "".join(out) + "</widget>"
+
+
 VENTES, STOCKS, FONDS, CONTROLES = "PHARMAVENTES", "PHARMASTOCKS", "PHARMAFONDS", "PHARMACONTROLES"
 L = lambda dim, lvl, hier="H1": f"[{dim}].[{hier}].[{lvl}]"    # noqa: E731
 
@@ -160,6 +190,27 @@ def main():
             Widget("Decisions", "Commandes contrôlées", "C_Decisions", "pivot", 8, 4, 4, 4),
             Widget("RejetsGroupement", "Rejets par groupement", "C_Groupements", "column", 0, 8, 5, 4),
             Widget("TopRejets", "15 clients avec le plus de rejets", "C_Top_Pharmacies", "pivot", 5, 8, 7, 6),
+        ])
+
+    # ---- tableau de bord « Indicateurs » : widgets alimentés par les KPI (classes Pharma.KPI.*), sans cube ni pivot -----------------------
+    K = KpiWidget
+    dashboards["Indicateurs"] = dashboard(
+        "Indicateurs", "PHARMA : indicateurs (KPI)",
+        "Indicateurs clés DeepSee (classes Pharma.KPI.Fonds, Rejets, Stocks, Controle) : compteurs à seuils, voyants et tableaux de scores. API : POST /api/deepsee/v3/PHARMA/Data/KPIExecute.", [
+            K("Conso", "Budget consommé (%)", "Controle", "speedometer", 0, 0, 4, 4, [("PctConso", "% consommé", "", 80, 95, 0, 100)], filters=[("Annee", "Année")]),
+            K("TauxRejet", "Taux de rejet des commandes (%)", "Controle", "speedometer", 0, 4, 4, 4, [("TauxRejet", "Taux de rejet", "", 10, 20, 0, 50)], filters=[("Annee", "Année")]),
+            K("Suspendus", "Comptes clients suspendus", "Controle", "speedometer", 0, 8, 4, 4, [("Suspendus", "Comptes suspendus", "", 1, 5, 0, 10)], filters=[("Annee", "Année")]),
+            K("ScoreFonds", "Fonds par groupement", "Fonds", "scorecard", 4, 0, 5, 7, [
+                ("Budget", "Budget (€)", "value", "", "", "", ""), ("Engage", "Engagé (€)", "value", "", "", "", ""),
+                ("Reste", "Reste (€)", "value", "", "", "", ""), ("PctConso", "% consommé", "lamp", 80, 95, 0, 100)], filters=[("Annee", "Année"), ("Groupement", "Groupement")]),
+            K("ScoreControle", "Santé du contrôle de fonds", "Controle", "scorecard", 4, 7, 5, 5, [
+                ("ResteM", "Reste (M€)", "value", "", "", "", ""), ("PctAnnee", "Année écoulée (%)", "value", "", "", "", ""),
+                ("Controles24h", "Contrôles 24 h", "value", "", "", "", ""), ("Rejets24h", "Rejets 24 h", "value", "", "", "", "")]),
+            K("ScoreRejets", "Rejets par motif", "Rejets", "scorecard", 9, 0, 5, 6, [
+                ("Rejets", "Rejets", "value", "", "", "", ""), ("MontantRejete", "Montant (€)", "value", "", "", "", ""),
+                ("TauxRejet", "Taux (%)", "lamp", 10, 20, 0, 50)], filters=[("Application", "Application")]),
+            K("ScoreStocks", "Stocks sous le seuil par entrepôt", "Stocks", "scorecard", 9, 6, 5, 6, [
+                ("Lignes", "Références", "value", "", "", "", ""), ("SousSeuil", "Sous le seuil", "lamp", 1, 5, 0, 20), ("Boites", "Boîtes", "value", "", "", "", "")]),
         ])
 
     for name, xml in pivots.items():

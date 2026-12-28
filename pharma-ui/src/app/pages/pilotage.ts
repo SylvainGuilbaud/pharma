@@ -9,11 +9,12 @@ import { ChartCmp } from './chart';
 import { Retour } from '../retour';
 import { Carte } from './carte';
 import { Fonds } from './fonds';
+import { Indicateurs } from './indicateurs';
 import { Question } from './question';
 import { DetailPopup } from './detail-popup';
 import { vq } from './view';
 
-type Onglet = 'ventes' | 'stocks' | 'jour' | 'fonds' | 'carte' | 'question';
+type Onglet = 'ventes' | 'stocks' | 'jour' | 'fonds' | 'indicateurs' | 'carte' | 'question';
 type Cube = 'PharmaVentes' | 'PharmaStocks' | 'PharmaFonds' | 'PharmaControles';
 /** Un panneau : une requête DeepSee (pivot enregistré ou MDX sur un cube) affichée en graphique ou en tableau. */
 interface Panneau {
@@ -81,6 +82,7 @@ const ONGLETS: Record<Onglet, { titre: string; kpis: Kpi[]; panneaux: Panneau[] 
       { id: 'f9', titre: L('15 clients au budget le plus consommé', 'Top 15 customers by budget used'), type: 'table', large: true, mdx: `SELECT ${MES_F} ON 0, TOPCOUNT([Pharmacie].[H1].[Pharmacie].Members,15,[Measures].[PctConso]) ON 1 ${F} ${AN_F}`, drill: DR_FONDS(['Budget', 'Reste']) },
     ],
   },
+  indicateurs: { titre: L('Indicateurs', 'Indicators'), kpis: [], panneaux: [] },
   carte: { titre: L('Carte', 'Map'), kpis: [], panneaux: [] },
   question: { titre: L('Question', 'Ask'), kpis: [], panneaux: [] },
   ventes: {
@@ -124,7 +126,7 @@ const ONGLETS: Record<Onglet, { titre: string; kpis: Kpi[]; panneaux: Panneau[] 
 /** Tableaux de bord de pilotage : toutes les données viennent de l'API REST DeepSee d'IRIS (/api/deepsee), par pivots enregistrés ou requêtes MDX sur les cubes. */
 @Component({
   selector: 'app-pilotage',
-  imports: [ChartCmp, RouterLink, Carte, DetailPopup, Question, Fonds],
+  imports: [ChartCmp, RouterLink, Carte, DetailPopup, Question, Fonds, Indicateurs],
   template: `
     <h1>🧭 {{ L('Pilotage', 'Steering') }}</h1>
     <p class="muted">{{ L("Tableaux de bord alimentés par l'API REST DeepSee d'IRIS : pivots enregistrés et requêtes MDX sur les cubes PharmaVentes et PharmaStocks (actualisation toutes les 10 s).",
@@ -134,6 +136,7 @@ const ONGLETS: Record<Onglet, { titre: string; kpis: Kpi[]; panneaux: Panneau[] 
     </div>
     @if (onglet() === 'carte') { <app-carte (lien)="memoriser($event)" /> }
     @if (onglet() === 'question') { <app-question /> }
+    @if (onglet() === 'indicateurs') { <app-indicateurs /> }
     @if (fenetre(); as f) {
       <p class="fenetre">🕒 {{ L('Fenêtre temporelle', 'Time window') }} : <b>{{ f.deLib }} → {{ f.aLib }}</b> <span class="src">{{ L('appliquée aux autres panneaux et indicateurs', 'applied to the other panels and indicators') }}</span>
         <button class="sec mini" (click)="effacerFenetre()">✕ {{ L('Effacer', 'Clear') }}</button></p>
@@ -224,7 +227,7 @@ export class Pilotage implements OnInit, OnDestroy {
   private readonly router = inject(Router);
   protected readonly L = L; protected readonly vq = vq;
   protected readonly def = ONGLETS;
-  protected readonly onglets: Onglet[] = ['ventes', 'stocks', 'jour', 'fonds', 'carte', 'question'];
+  protected readonly onglets: Onglet[] = ['ventes', 'stocks', 'jour', 'fonds', 'indicateurs', 'carte', 'question'];
   onglet = signal<Onglet>('ventes');
   donnees = signal<Record<string, Grille>>({});
   erreurs = signal<Record<string, string>>({});

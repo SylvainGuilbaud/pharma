@@ -89,7 +89,7 @@ ClassMethod Pharmacies()
 		$LISTBUILD("Rouen","76","Normandie","ROU"),$LISTBUILD("Caen","14","Normandie","ROU"),$LISTBUILD("Rennes","35","Bretagne","RNS"),$LISTBUILD("Brest","29","Bretagne","RNS"),
 		$LISTBUILD("Tours","37","Centre-Val de Loire","TRS"),$LISTBUILD("Dijon","21","Bourgogne-Franche-Comté","DJN"),$LISTBUILD("Clermont-Ferrand","63","Auvergne-Rhône-Alpes","CFD"),$LISTBUILD("Reims","51","Grand Est","RMS"),$LISTBUILD("Ajaccio","2A","Corse","AJA"))
 	Set tNoms=$LISTBUILD("Pharmacie du Centre","Pharmacie de la Gare","Pharmacie de la Mairie","Pharmacie des Halles","Grande Pharmacie","Pharmacie du Marché","Pharmacie de la Poste","Pharmacie Saint-Michel","Pharmacie de l'Église","Pharmacie des Écoles")
-	Set tGroupements=$LISTBUILD("Indépendante","Officinalis","Pharmaciel","Santélia","Indépendante","Indépendante")
+	Set tGroupements=$LISTBUILD("Indépendante","Groupe Alpha","Pharmaciel","Groupe Beta","Indépendante","Indépendante")
 	Set tN=0
 	For i=1:1:$LISTLENGTH(tVilles) {
 		Set v=$LIST(tVilles,i)
@@ -148,7 +148,7 @@ ClassMethod AjouterAgences(pMois As %Integer = 24) As %Status
 		}
 		// nouvelles pharmacies : Normandie et Bretagne, avec leur historique
 		Set tNoms=$LISTBUILD("Pharmacie du Centre","Pharmacie de la Gare","Pharmacie de la Mairie","Pharmacie des Halles","Grande Pharmacie","Pharmacie du Marché","Pharmacie de la Poste","Pharmacie Saint-Michel","Pharmacie de l'Église","Pharmacie des Écoles")
-		Set tGroupements=$LISTBUILD("Indépendante","Officinalis","Pharmaciel","Santélia","Indépendante","Indépendante")
+		Set tGroupements=$LISTBUILD("Indépendante","Groupe Alpha","Pharmaciel","Groupe Beta","Indépendante","Indépendante")
 		Set tVilles=$LISTBUILD($LISTBUILD("Rouen","76","Normandie","ROU"),$LISTBUILD("Caen","14","Normandie","ROU"),$LISTBUILD("Rennes","35","Bretagne","RNS"),$LISTBUILD("Brest","29","Bretagne","RNS"),
 			$LISTBUILD("Tours","37","Centre-Val de Loire","TRS"),$LISTBUILD("Blois","41","Centre-Val de Loire","TRS"),$LISTBUILD("Dijon","21","Bourgogne-Franche-Comté","DJN"),$LISTBUILD("Besançon","25","Bourgogne-Franche-Comté","DJN"),
 			$LISTBUILD("Clermont-Ferrand","63","Auvergne-Rhône-Alpes","CFD"),$LISTBUILD("Reims","51","Grand Est","RMS"),$LISTBUILD("Châlons-en-Champagne","51","Grand Est","RMS"),$LISTBUILD("Ajaccio","2A","Corse","AJA"),$LISTBUILD("Bastia","2B","Corse","AJA"))

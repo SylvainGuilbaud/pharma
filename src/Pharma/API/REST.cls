@@ -417,7 +417,9 @@ ClassMethod PasserCommande() As %Status
 	}
 	If tObj.rejetee Quit ..Reponse({"statut":"Rejetée","erreur":("Commande rejetée : "_tObj.motifLibelle),"motif":(tObj.motif),"application":(tObj.etape),"montantEstime":(tObj.montant),"resteBudget":(tObj.reste),"session":(tObj.session),"traceUrl":("/csp/healthshare/pharma/EnsPortal.VisualTrace.zen?SESSIONID="_tObj.session)},"422 Unprocessable Entity")
 	If 'tObj.ok Quit ..Erreur("422 Unprocessable Entity",$SELECT(tObj.%IsDefined("erreur"):tObj.erreur,1:"Aucune ligne n'a pu être servie (ruptures)"))
-	Quit ..Reponse({"commande":(tObj.commande),"lignes":(tObj.lignes),"statut":"Reçue"},..#HTTP201CREATED)
+	Set tRep={"commande":(tObj.commande),"lignes":(tObj.lignes),"statut":"Reçue"}
+	If tObj.session'="" Do tRep.%Set("session",tObj.session),tRep.%Set("traceUrl","/csp/healthshare/pharma/EnsPortal.VisualTrace.zen?SESSIONID="_tObj.session_"&$NAMESPACE=PHARMA")
+	Quit ..Reponse(tRep,..#HTTP201CREATED)
 }
 
 /// Appelle le service d'entrée <code>PharmaFlux.ApiBS</code> de la production, en synchrone, depuis le process de la requête.
