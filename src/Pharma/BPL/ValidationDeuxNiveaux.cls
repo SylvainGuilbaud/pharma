@@ -26,10 +26,10 @@ XData BPL [ XMLNamespace = "http://www.intersystems.com/bpl" ]
 </context>
 <sequence xend='200' yend='1900' >
 <trace name='Réception' value='"Validation à deux niveaux : "_request.Resume' >
-<annotation>Trace d'entrée, visible dans la trace visuelle de la session.</annotation>
+<annotation>Trace d'entrée (Visual Trace)</annotation>
 </trace>
-<call name='Niveau 1 - Pharmacien responsable' target='Validation commandes' async='1' xpos='200' ypos='250' >
-<annotation>Première tâche de workflow : la liste de travail du rôle « Validation commandes ». Le pharmacien responsable accepte la tâche puis choisit Valider ou Refuser.</annotation>
+<call name='Niveau 1 · Pharmacien' target='Validation commandes' async='1' xpos='200' ypos='250' >
+<annotation>Tâche : rôle « Validation commandes »</annotation>
 <request type='EnsLib.Workflow.TaskRequest' >
 <assign property='callrequest.%Actions' value='"Valider,Refuser"' action='set' />
 <assign property='callrequest.%Subject' value='request.Resume_" - niveau 1"' action='set' />
@@ -41,14 +41,14 @@ XData BPL [ XMLNamespace = "http://www.intersystems.com/bpl" ]
 <assign property='context.Valideur1' value='callresponse.%UserName' action='set' />
 </response>
 </call>
-<sync name='Attente niveau 1' calls='Niveau 1 - Pharmacien responsable' type='all' xpos='200' ypos='350' />
+<sync name='Attente niveau 1' calls='Niveau 1 · Pharmacien' type='all' xpos='200' ypos='350' />
 <if name='Niveau 1 validé ?' condition='context.Decision1="Valider"' xpos='200' ypos='450' xend='200' yend='1700' >
 <true>
 <if name='Direction requise ?' condition='request.Montant&gt;10000' xpos='200' ypos='600' xend='200' yend='1150' >
-<annotation>Au-delà du seuil, la direction commerciale doit aussi valider.</annotation>
+<annotation>Au-delà du seuil : direction aussi</annotation>
 <true>
-<call name='Niveau 2 - Direction commerciale' target='Direction commerciale' async='1' xpos='335' ypos='750' >
-<annotation>Seconde tâche de workflow, adressée au rôle « Direction commerciale ».</annotation>
+<call name='Niveau 2 · Direction' target='Direction commerciale' async='1' xpos='335' ypos='750' >
+<annotation>Tâche : rôle « Direction commerciale »</annotation>
 <request type='EnsLib.Workflow.TaskRequest' >
 <assign property='callrequest.%Actions' value='"Valider,Refuser"' action='set' />
 <assign property='callrequest.%Subject' value='request.Resume_" - niveau 2 (direction)"' action='set' />
@@ -60,7 +60,7 @@ XData BPL [ XMLNamespace = "http://www.intersystems.com/bpl" ]
 <assign property='context.Valideur2' value='callresponse.%UserName' action='set' />
 </response>
 </call>
-<sync name='Attente niveau 2' calls='Niveau 2 - Direction commerciale' type='all' xpos='335' ypos='850' />
+<sync name='Attente niveau 2' calls='Niveau 2 · Direction' type='all' xpos='335' ypos='850' />
 <if name='Niveau 2 validé ?' condition='context.Decision2="Valider"' xpos='335' ypos='950' xend='335' yend='1100' >
 <true>
 <assign name='Accord direction' property='context.AccordDirection' value='1' action='set' xpos='470' ypos='1100' />
@@ -72,14 +72,14 @@ XData BPL [ XMLNamespace = "http://www.intersystems.com/bpl" ]
 </true>
 <false>
 <assign name='Sous le seuil' property='context.AccordDirection' value='1' action='set' xpos='200' ypos='750' >
-<annotation>Montant sous le seuil : l'accord du pharmacien responsable suffit.</annotation>
+<annotation>Sous le seuil : accord pharmacien</annotation>
 </assign>
 </false>
 </if>
 <if name='Tous les accords ?' condition='context.AccordDirection=1' xpos='200' ypos='1250' xend='200' yend='1600' >
 <true>
-<call name='Enregistrement de la commande' target='PharmaFlux.CommandeBP' async='0' xpos='335' ypos='1400' >
-<annotation>Appel du processus pyprod CommandeBP : la commande est écrite dans Pharma.Commande et le cube PharmaVentes est mis à jour.</annotation>
+<call name='Enregistrer commande' target='PharmaFlux.CommandeBP' async='0' xpos='335' ypos='1400' >
+<annotation>Écrit Pharma.Commande (CommandeBP)</annotation>
 <request type='PharmaFlux.CommandeMsg' >
 <assign property='callrequest.pharmacie' value='request.Pharmacie' action='set' />
 <assign property='callrequest.canal' value='request.Canal' action='set' />

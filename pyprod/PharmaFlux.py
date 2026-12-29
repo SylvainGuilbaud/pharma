@@ -372,7 +372,7 @@ class ApiBS(BusinessService):
     """Service sans adaptateur, appelé en synchrone par l'API REST (``Ens.Director.CreateBusinessService`` puis ``ProcessInput``). Deux chemins :
 
     * commande ordinaire : CommandeBP puis CommandeStoreBO en synchrone, comme celles des services de canal (la réponse porte l'identifiant de commande) ;
-    * commande complexe (montant élevé, médicament onéreux, chaîne du froid, produit en tension) : envoyée en asynchrone à ValidationBP, qui crée une tâche de
+    * commande complexe (montant élevé, médicament onéreux, chaîne du froid) : envoyée en asynchrone à ValidationBP, qui crée une tâche de
       workflow pour un valideur et attend sa décision ; la réponse de l'API est immédiate (« En validation ») avec le numéro de session de la trace.
 
     Entrée : JSON ``{"correlation": ..., "action": "commande", "pharmacie": ID, "canal": ..., "lignes": [...]}`` ; le résultat est déposé par ``flow.resultat_api``."""

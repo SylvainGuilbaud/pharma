@@ -33,10 +33,10 @@ XData BPL [ XMLNamespace = "http://www.intersystems.com/bpl" ]
 </context>
 <sequence xend='200' yend='2000' >
 <trace name='Réception' value='"Contrôle de fonds : pharmacie "_request.Pharmacie_", "_request.Montant_" € HT, canal "_request.Canal' >
-<annotation>Trace d'entrée, visible dans la trace visuelle de la session.</annotation>
+<annotation>Trace d'entrée (Visual Trace)</annotation>
 </trace>
 <call name='Comptes clients' target='Fin Comptes clients' async='0' xpos='200' ypos='250' >
-<annotation>Application financière n° 1 (simulée) : statut du compte du client / de la filiale et plafond par commande. Rejets : compte suspendu, plafond dépassé.</annotation>
+<annotation>Appli finance 1 : compte et plafond</annotation>
 <request type='Pharma.Fin.Req' >
 <assign property='callrequest.Pharmacie' value='request.Pharmacie' action='set' />
 <assign property='callrequest.Canal' value='request.Canal' action='set' />
@@ -53,10 +53,10 @@ XData BPL [ XMLNamespace = "http://www.intersystems.com/bpl" ]
 <assign property='context.Reste' value='callresponse.Reste' action='set' />
 </response>
 </call>
-<if name='Compte et plafond acceptés ?' condition='context.Code="OK"' xpos='200' ypos='350' xend='200' yend='1500' >
+<if name='Compte et plafond OK ?' condition='context.Code="OK"' xpos='200' ypos='350' xend='200' yend='1500' >
 <true>
-<call name='Budget global (consultation)' target='Fin Budget global' async='0' xpos='335' ypos='500' >
-<annotation>Application financière n° 2 (simulée) : budget global annuel du client / de la filiale. Le montant doit tenir dans ce qui reste du budget de l'année.</annotation>
+<call name='Budget global' target='Fin Budget global' async='0' xpos='335' ypos='500' >
+<annotation>Appli finance 2 : budget annuel</annotation>
 <request type='Pharma.Fin.Req' >
 <assign property='callrequest.Pharmacie' value='request.Pharmacie' action='set' />
 <assign property='callrequest.Canal' value='request.Canal' action='set' />
@@ -73,10 +73,10 @@ XData BPL [ XMLNamespace = "http://www.intersystems.com/bpl" ]
 <assign property='context.Reste' value='callresponse.Reste' action='set' />
 </response>
 </call>
-<if name='Budget annuel suffisant ?' condition='context.Code="OK"' xpos='335' ypos='600' xend='335' yend='1350' >
+<if name='Budget suffisant ?' condition='context.Code="OK"' xpos='335' ypos='600' xend='335' yend='1350' >
 <true>
-<call name='Trésorerie (fonds jusqu en fin d année)' target='Fin Tresorerie' async='0' xpos='470' ypos='750' >
-<annotation>Application financière n° 3 (simulée) : disposition continuelle de fonds. Après cette commande, le reste du budget doit couvrir la consommation attendue jusqu'au 31 décembre (cadence de l'année en cours × jours restants).</annotation>
+<call name='Trésorerie' target='Fin Tresorerie' async='0' xpos='470' ypos='750' >
+<annotation>Appli finance 3 : trésorerie</annotation>
 <request type='Pharma.Fin.Req' >
 <assign property='callrequest.Pharmacie' value='request.Pharmacie' action='set' />
 <assign property='callrequest.Canal' value='request.Canal' action='set' />
@@ -94,10 +94,10 @@ XData BPL [ XMLNamespace = "http://www.intersystems.com/bpl" ]
 <assign property='context.Besoin' value='callresponse.Besoin' action='set' />
 </response>
 </call>
-<if name='Fonds garantis toute l année ?' condition='context.Code="OK"' xpos='470' ypos='850' xend='470' yend='1250' >
+<if name='Fonds garantis ?' condition='context.Code="OK"' xpos='470' ypos='850' xend='470' yend='1250' >
 <true>
-<call name='Engagement du budget' target='Fin Budget global' async='0' xpos='605' ypos='1000' >
-<annotation>Réservation atomique du montant sur le budget annuel (UPDATE conditionnel) : deux commandes simultanées ne peuvent pas dépasser l'enveloppe. Si la réservation échoue, la commande est rejetée.</annotation>
+<call name='Engager budget' target='Fin Budget global' async='0' xpos='605' ypos='1000' >
+<annotation>Réserve le montant sur le budget</annotation>
 <request type='Pharma.Fin.Engagement' >
 <assign property='callrequest.Pharmacie' value='request.Pharmacie' action='set' />
 <assign property='callrequest.Canal' value='request.Canal' action='set' />
@@ -120,8 +120,8 @@ XData BPL [ XMLNamespace = "http://www.intersystems.com/bpl" ]
 </if>
 </true>
 </if>
-<call name='Journal des contrôles' target='Fin Journal controles' async='0' xpos='200' ypos='1600' >
-<annotation>Écrit la décision (acceptée ou rejetée, avec le motif) dans Pharma.Fin.Controle : source du cube PharmaControles, supervisé dans les tableaux de bord et le Pilotage.</annotation>
+<call name='Journal' target='Fin Journal controles' async='0' xpos='200' ypos='1600' >
+<annotation>Écrit la décision du contrôle</annotation>
 <request type='Pharma.Fin.Req' >
 <assign property='callrequest.Pharmacie' value='request.Pharmacie' action='set' />
 <assign property='callrequest.Canal' value='request.Canal' action='set' />

@@ -302,13 +302,12 @@ SEUIL_DEUX_NIVEAUX = 10000     # au-delà, la commande suit le processus BPL à 
 
 def analyser_commande(pharmacie, lignes):
     """Évalue une commande passée par l'API : renvoie (motifs de validation humaine, montant estimé en € HT).
-    Règles : montant élevé, médicament onéreux en quantité, chaîne du froid en quantité importante, produit en tension dans l'agence."""
+    Règles : montant élevé, médicament onéreux en quantité, chaîne du froid en quantité importante. Une commande simple n'est jamais soumise à validation."""
     if not lignes:
         return [], 0.0
     iris = _iris()
     remise = float(next(iter(iris.sql.exec("SELECT RemiseNegociee FROM Pharma.Pharmacie WHERE ID = ?", int(pharmacie))), [0])[0] or 0)
-    agence = next(iter(iris.sql.exec("SELECT Entrepot FROM Pharma.Pharmacie WHERE ID = ?", int(pharmacie))), [None])[0]
-    montant, onereux, froid, tension = 0.0, [], [], []
+    montant, onereux, froid = 0.0, [], []
     for ligne in lignes:
         produit, quantite = int(ligne["produit"]), int(ligne["quantite"])
         ref = next(iter(iris.sql.exec("SELECT Nom, PrixFabricant, Froid FROM Pharma.Produit WHERE ID = ?", produit)), None)
@@ -320,9 +319,6 @@ def analyser_commande(pharmacie, lignes):
             onereux.append(nom)
         if est_froid and quantite > SEUIL_QTE_FROID:
             froid.append(nom)
-        stock = next(iter(iris.sql.exec("SELECT Quantite, Seuil FROM Pharma.StockCourant WHERE Produit = ? AND Entrepot = ?", produit, agence)), None)
-        if stock is not None and int(stock[0]) < int(stock[1]):
-            tension.append(nom)
     motifs = []
     if montant > SEUIL_MONTANT_HT:
         motifs.append(f"Montant élevé : {montant:,.0f} € HT (seuil {SEUIL_MONTANT_HT} €)".replace(",", " "))
@@ -330,8 +326,6 @@ def analyser_commande(pharmacie, lignes):
         motifs.append("Médicament onéreux en quantité : " + ", ".join(onereux))
     if froid:
         motifs.append("Chaîne du froid, quantité importante : " + ", ".join(froid))
-    if tension:
-        motifs.append("Produit en tension dans l'agence (allocation à arbitrer) : " + ", ".join(tension))
     return motifs, montant
 
 
