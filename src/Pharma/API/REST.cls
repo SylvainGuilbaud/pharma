@@ -565,7 +565,7 @@ ClassMethod Validations() As %Status
 	Set tEtat=$GET(%request.Data("etat",1),"actives")
 	Set tFiltre=$SELECT(tEtat="terminees":"t.TaskStatus_IsComplete = 1",1:"(t.TaskStatus_IsComplete = 0 OR t.TaskStatus_IsComplete IS NULL) AND (t.TaskStatus_AssignedTo IS NULL OR t.TaskStatus_AssignedTo = '' OR t.TaskStatus_AssignedTo = ?)")
 	Set tArr=[]
-	Set tSQL="SELECT TOP 100 "_..#COLONNES_" FROM EnsLib_Workflow.TaskResponse t WHERE t.""%RoleName"" IN ("_..#ROLES_") AND t.""%RoleName"" IN (SELECT RoleName FROM EnsLib_Workflow.RoleMembership WHERE UserName = ?) AND "_tFiltre_" ORDER BY t.ID"_$SELECT(tEtat="terminees":" DESC",1:"")
+	Set tSQL="SELECT TOP 100 "_..#COLONNES_" FROM EnsLib_Workflow.TaskResponse t WHERE t.""%RoleName"" IN ("_..#ROLES_") AND t.""%RoleName"" IN (SELECT RoleName FROM EnsLib_Workflow.RoleMembership WHERE UserName = ?) AND "_tFiltre_" ORDER BY "_$SELECT(tEtat="terminees":"t.ID DESC",1:"CASE WHEN t.""%RoleName"" = 'Direction commerciale' THEN 0 ELSE 1 END, t.ID")
 	If tEtat="terminees" { Set tRS=##class(%SQL.Statement).%ExecDirect(,tSQL,$USERNAME) } Else { Set tRS=##class(%SQL.Statement).%ExecDirect(,tSQL,$USERNAME,$USERNAME) }
 	If tRS.%SQLCODE<0 Quit ..Erreur(..#HTTP500INTERNALSERVERERROR,tRS.%Message)
 	While tRS.%Next() {
