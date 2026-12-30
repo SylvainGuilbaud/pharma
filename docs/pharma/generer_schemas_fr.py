@@ -79,14 +79,14 @@ c += card(30, 510, 260, 150, "Mobile, service client, chatbot", "📱", BLUE, ["
 c += card(30, 700, 260, 150, "Swagger UI", "🧭", AMBER, ["Toutes les API de l'instance", "OpenAPI 3 · connexion basic"], "Port 4304")
 piliers = [
     ("Applications", "🧩", AMBER, ["API REST <span class='mono'>/pharma/api</span>", "Catalogue, tarifs, stocks", "Commandes, suggestions", "Validations, supervision"], "API"),
-    ("Interopérabilité", "🔀", TEAL, ["Production pyprod (Python)", "4 canaux : portail, mobile, EDI, téléphone", "BP commande, logistique, réception", "Business Operations"], "pyprod"),
+    ("Interopérabilité", "🔀", TEAL, ["Production (Python)", "4 canaux : portail, mobile, EDI, téléphone", "BP commande, logistique, réception", "Business Operations"], "Production"),
     ("Stockage multi-modèle", "🗄️", VIOLET, ["Relationnel et objets", "Columnar : lignes, mouvements", "Vecteurs (assistant B2B)", "Globals / SQL / documents"], "multi-model"),
     ("Analytics", "📊", BLUE, ["Cubes PharmaVentes, PharmaStocks", "Synchro temps réel (triggers)", "Analyzer, MDX, listings", "Prêt pour DSW"], "DeepSee"),
 ]
 for i, (t, ic, col, ls, s) in enumerate(piliers):
     c += card(355 + i * 225, 170, 210, 330, t, ic, col, ls, f"Pilier {i+1}")
-c += card(355, 520, 440, 150, "Workflow humain", "👥", ROSE, ["Tâches « Validation commandes » / « Direction commerciale »", "BP pyprod (1 niveau) et BPL graphique (2 niveaux)"], "EnsLib.Workflow")
-c += card(815, 520, 420, 150, "Simulateurs temps réel", "⚡", GREY, ["Commandes sur 4 canaux", "Avancement logistique, réceptions, réappro"], "pyprod")
+c += card(355, 520, 440, 150, "Workflow humain", "👥", ROSE, ["Tâches « Validation commandes » / « Direction commerciale »", "Processus à 1 niveau et processus graphique à 2 niveaux"], "EnsLib.Workflow")
+c += card(815, 520, 420, 150, "Simulateurs temps réel", "⚡", GREY, ["Commandes sur 4 canaux", "Avancement logistique, réceptions, réappro"], "Production")
 c += card(355, 690, 880, 160, "Visual Trace · traçabilité de bout en bout", "🔍", NAVY, ["Chaque commande : API → BS → BP → tâche humaine → BO, dans une seule session", "Messages, files, journaux d'événements : le fil complet du workflow humain est visible"], "Portail de gestion IRIS")
 c += card(1295, 170, 275, 150, "ERP des filiales", "🏭", GREY, ["Référentiels, prix, conditions"], "Système tiers (simulé)")
 c += card(1295, 340, 275, 150, "Stocks et entrepôts", "📦", GREY, ["5 agences, stocks, mouvements"], "Système tiers (simulé)")
@@ -104,7 +104,7 @@ cas = [
     ("2", "Assistant conversationnel B2B", "💬", VIOLET, ["Questions en langage naturel", "Recherche vectorielle sur les produits", "Appel des mêmes API que le portail", "Réponse sur stock, prix et commandes"],
      ["VECTOR + index HNSW", "GET /catalogue"], "À venir", AMBER),
     ("3", "Prévention des ruptures", "🚨", ROSE, ["Détection continue des stocks bas", "Réappro automatique (flux réception)", "Disponibilité et délais adaptés dans le portail", "Opérations : recherche d'approvisionnement"],
-     ["Cube PharmaStocks", "Flux logistique pyprod"], "Socle disponible", TEAL),
+     ["Cube PharmaStocks", "Flux logistique"], "Socle disponible", TEAL),
 ]
 c = ""
 for i, (n, t, ic, col, ls, eps, st, scol) in enumerate(cas):
@@ -114,7 +114,7 @@ for i, (n, t, ic, col, ls, eps, st, scol) in enumerate(cas):
              f"<div style='margin-top:14px'><span class='chip' style='background:{TINT[scol]};color:{scol}'>● {st}</span></div>")
     c += card(x, 130, 480, 560, f"Cas n°{n} · {t}", ic, col, ls, "", extra)
     c += f"<div class='abs' style='left:{x+395}px;top:145px;font-size:92px;font-weight:800;color:{TINT[col]};line-height:1'>{n}</div>"
-c += card(40, 720, 1520, 100, "Un même socle pour les trois cas", "🧱", NAVY, [], "", "<div class='sub' style='font-size:14px'>Données synthétiques (231 produits, 58 pharmacies, 5 agences, 24 mois d'historique) · API REST · flux pyprod · cubes temps réel · workflow humain</div>")
+c += card(40, 720, 1520, 100, "Un même socle pour les trois cas", "🧱", NAVY, [], "", "<div class='sub' style='font-size:14px'>Données synthétiques (231 produits, 58 pharmacies, 5 agences, 24 mois d'historique) · API REST · flux · cubes temps réel · workflow humain</div>")
 page("cas-usage", 1600, 860, "Les trois cas d'usage de la démo", "Du portail pharmacien à la prévention des ruptures", c)
 
 # 3. Circuits -------------------------------------------------------------
@@ -132,8 +132,8 @@ c = ""
 c += card(40, 380, 220, 120, "POST /commandes", "📨", AMBER, [], "API REST PHARMA", "")
 c += card(300, 340, 250, 200, "ApiBS · règles métier", "⚖️", TEAL, ["Montant &gt; 3 000 € HT", "Produit onéreux, chaîne du froid", "Tension de stock"], "Analyse du panier")
 c += lane(130, "Commande simple", TEAL, [pill("ApiBS", TEAL), pill("CommandeBP<br>(synchrone)", TEAL), pill("CommandeStoreBO", TEAL)], "Aucun motif · réponse 201 immédiate", "⚡")
-c += lane(350, "Validation à un niveau (pyprod)", ROSE, [pill("ValidationBP", ROSE), pill("👤 pharmacien.resp<br>Valide", ROSE, True), pill("CommandeBP", ROSE)], "Motif détecté, moins de 10 000 € · réponse 202 En validation", "👤")
-c += lane(570, "Validation à deux niveaux (BPL graphique)", VIOLET, [pill("BPL<br>DeuxNiveaux", VIOLET), pill("👤 Validation<br>commandes", ROSE, True), pill("👤 Direction<br>commerciale", ROSE, True), pill("CommandeBP", VIOLET)], "Plus de 10 000 € ou circuit=bpl · réponse 202", "🧬")
+c += lane(350, "Validation à un niveau", ROSE, [pill("ValidationBP", ROSE), pill("👤 pharmacien.resp<br>Valide", ROSE, True), pill("CommandeBP", ROSE)], "Motif détecté, moins de 10 000 € · réponse 202 En validation", "👤")
+c += lane(570, "Validation à deux niveaux (processus graphique)", VIOLET, [pill("Processus<br>DeuxNiveaux", VIOLET), pill("👤 Validation<br>commandes", ROSE, True), pill("👤 Direction<br>commerciale", ROSE, True), pill("CommandeBP", VIOLET)], "Plus de 10 000 € ou circuit à 2 niveaux · réponse 202", "🧬")
 c += card(1330, 330, 230, 220, "Commande créée", "✅", NAVY, ["Stock réservé", "Cubes mis à jour", "Visual Trace de la session"], "")
 c += arrows(1600, 820, [
     ([(260, 440), (300, 440)], NAVY, False),
@@ -149,11 +149,11 @@ page("circuits-validation", 1600, 820, "Une commande, trois circuits", "Le circu
 
 # 4. Scénarios ------------------------------------------------------------
 sc = [
-    ("1", "Le temps réel", "⚡", GREY, "La production pyprod tourne : commandes sur 4 canaux, statuts qui avancent, réceptions.", "Portail de gestion : Production, Messages"),
+    ("1", "Le temps réel", "⚡", GREY, "La production tourne : commandes sur 4 canaux, statuts qui avancent, réceptions.", "Portail de gestion : Production, Messages"),
     ("2", "L'analytics", "📊", BLUE, "Les cubes bougent en direct. Détail d'une cellule : listing des boîtes vendues.", "Analyzer : PharmaVentes, PharmaStocks"),
     ("3", "Commande simple", "🛒", TEAL, "Paracétamol ×2 : commande créée sans humain, trace d'une seule session.", "Portail pharmacien · Visual Trace"),
     ("4", "Validation à 1 niveau", "👤", ROSE, "Adalimumab ×3 : 202 En validation. pharmacien.resp valide, la commande est créée.", "Portail de workflow · Visual Trace"),
-    ("5", "BPL à 2 niveaux", "🧬", VIOLET, "Adalimumab ×30 : pharmacien.resp puis direction.co. Processus graphique BPL.", "Éditeur BPL · Visual Trace"),
+    ("5", "Processus à 2 niveaux", "🧬", VIOLET, "Adalimumab ×30 : pharmacien.resp puis direction.co. Processus graphique.", "Éditeur de processus · Visual Trace"),
     ("6", "Toutes les API", "🧭", AMBER, "Swagger UI : l'ensemble des API REST de l'instance, connexion basic.", "localhost:4304"),
 ]
 c = ""

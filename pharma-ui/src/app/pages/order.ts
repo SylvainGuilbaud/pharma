@@ -26,13 +26,13 @@ interface Recap { pharmacie: string; canal: string; circuit: string; remise: num
       <button class="sec" (click)="fonds('suspendu')">{{ L('Compte suspendu', 'Suspended account') }}</button>
       <button class="sec" (click)="fonds('plafond')">{{ L('Plafond par commande dépassé', 'Order ceiling exceeded') }}</button>
       <button class="sec" (click)="fonds('tresorerie')">{{ L('Trésorerie insuffisante', 'Insufficient treasury') }}</button>
-      <h3>{{ L('Voir les processus (BPL)', 'View the processes (BPL)') }}</h3>
+      <h3>{{ L('Voir les processus', 'View the processes') }}</h3>
       @for (l of liensBpl; track l.label) { <a class="btn-lien" [routerLink]="['/view']" [queryParams]="vq(l.url, l.label)">{{ l.label }}</a> }
     </div>
     <div class="panel form">
       <label>{{ t.pharmacy }}<select [(ngModel)]="pharmacie" (ngModelChange)="search()">@for (p of pharmacies(); track p.id) { <option [ngValue]="p.id">{{ p.nom }} ({{ p.ville }}){{ libReste(p) }}</option> }</select></label>
       <label>{{ t.channel }}<select [(ngModel)]="canal"><option>Portail</option><option>Mobile</option><option>EDI</option><option>Téléphone</option></select></label>
-      <label>{{ t.circuit }}<select [(ngModel)]="circuit"><option value="">{{ t.circuitAuto }}</option><option value="pyprod">pyprod</option><option value="bpl">BPL</option></select></label>
+      <label>{{ t.circuit }}<select [(ngModel)]="circuit"><option value="">{{ t.circuitAuto }}</option><option value="pyprod">{{ L('1 niveau', '1 level') }}</option><option value="bpl">{{ L('2 niveaux (processus)', '2 levels (process)') }}</option></select></label>
     </div>
     <div class="panel">
       <input [(ngModel)]="q" [placeholder]="t.search" (input)="search()" (focus)="open()" (blur)="close()">
@@ -142,8 +142,8 @@ export class Order implements OnDestroy {
   }
   /** Éditeur graphique des BPL (lecture) : contrôle de fonds (3 applications financières) et validation à deux niveaux ; Analyzer des ventes par minute pour retrouver la commande passée. */
   protected readonly liensBpl = [
-    { label: L('BPL · contrôle de fonds', 'BPL · funds check'), url: `${GATEWAY}/csp/pharma/EnsPortal.BPLEditor.zen?BP=Pharma.BPL.ControleFonds.bpl&$NAMESPACE=PHARMA` },
-    { label: L('BPL · validation à 2 niveaux', 'BPL · two-level approval'), url: `${GATEWAY}/csp/pharma/EnsPortal.BPLEditor.zen?BP=Pharma.BPL.ValidationDeuxNiveaux.bpl&$NAMESPACE=PHARMA` },
+    { label: L('Processus · contrôle de fonds', 'Process · funds check'), url: `${GATEWAY}/csp/pharma/EnsPortal.BPLEditor.zen?BP=Pharma.BPL.ControleFonds.bpl&$NAMESPACE=PHARMA` },
+    { label: L('Processus · validation à 2 niveaux', 'Process · two-level approval'), url: `${GATEWAY}/csp/pharma/EnsPortal.BPLEditor.zen?BP=Pharma.BPL.ValidationDeuxNiveaux.bpl&$NAMESPACE=PHARMA` },
     { label: L('Analyzer · ventes par minute', 'Analyzer · sales per minute'), url: `${GATEWAY}/csp/pharma/_DeepSee.UI.Analyzer.zen?PIVOT=Pharma/Pivots/V_Commandes_Minute.pivot&$NAMESPACE=PHARMA` },
   ];
   msgValid = ''; busyValid = signal(false);

@@ -3,7 +3,7 @@ import { RouterLink } from '@angular/router';
 import { vq } from './view';
 
 import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
-import { Api, DerniereCommande, GATEWAY, SWAGGER, Supervision } from '../api';
+import { Api, DerniereCommande, GATEWAY, Supervision } from '../api';
 import { L, T } from '../i18n';
 
 @Component({
@@ -27,14 +27,13 @@ import { L, T } from '../i18n';
         <tbody>@for (c of dernieres(); track c.id) {
           <tr><td>{{ c.id }}</td><td>{{ c.dateHeure.substring(0, 19) }}</td><td>{{ c.pharmacie }}</td><td>{{ c.canal }}</td><td><span class="chip" [class.teal]="c.statut === 'Livrée'">{{ c.statut }}</span></td>
             <td>{{ c.montant | number:'1.2-2' }} €</td><td>@if (c.traceUrl) { <a [routerLink]="['/view']" [queryParams]="vq(c.traceUrl, 'Visual Trace')">🔍 {{ L('Ouvrir', 'Open') }}</a> } @else { <span class="muted">—</span> }</td></tr>
-        }</tbody></table></div>
-    <p><a [routerLink]="['/view']" [queryParams]="vq(swagger, 'Swagger UI')">🧭 {{ t.openSwagger }}</a> · <a [routerLink]="['/view']" [queryParams]="vq('/csp/pharma/EnsPortal.MessageViewer.zen?$NAMESPACE=PHARMA', 'Messages')">📨 {{ t.openMessages }}</a> · <a [routerLink]="['/view']" [queryParams]="vq('/csp/pharma/EnsPortal.ProductionConfig.zen?$NAMESPACE=PHARMA', 'Production')">⚙️ Production</a></p>`,
+        }</tbody></table></div>`,
   styles: `.dern { margin: 1rem 0; } .cards { display: flex; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; } .cards b { display: block; font-size: 1.6rem; } .cards span { color: #667; font-size: .85rem; }`,
 })
 export class Suivi implements OnInit, OnDestroy {
   private readonly api = inject(Api);
   protected readonly t = T; protected readonly L = L; protected readonly vq = vq;
-  dernieres = signal<DerniereCommande[]>([]); protected readonly gw = GATEWAY; protected readonly swagger = SWAGGER;
+  dernieres = signal<DerniereCommande[]>([]); protected readonly gw = GATEWAY;
   s = signal<Supervision | null>(null);
   private timer?: ReturnType<typeof setInterval>;
   ngOnInit() { this.load(); this.timer = setInterval(() => this.load(), 3000); }

@@ -31,9 +31,13 @@
 
     // Identifiants IRIS : demandés par un formulaire, gardés dans sessionStorage et envoyés explicitement (en-tête Basic) à CHAQUE requête.
     // Le navigateur ne rejoue pas seul les identifiants d'un chemin (/api/) vers un autre (/pharma/api/) pour les appels fetch.
-    const entete = () => { const a = sessionStorage.getItem('iris-auth'); return a ? { Authorization: 'Basic ' + a, 'X-Iris-Authorization': 'Basic ' + a } : {}; };
+    // Sans compte saisi ici, on réutilise celui du portail (cookie pharma_auth = « utilisateur:mot de passe » en base64) : pas de nouvelle connexion.
+    const compteSaisi = () => sessionStorage.getItem('iris-auth');
+    const comptePortail = () => { const m = /(?:^|; )pharma_auth=([^;]+)/.exec(document.cookie); return m ? m[1] : null; };
+    const entete = () => { const a = compteSaisi(); if (a) return { Authorization: 'Basic ' + a, 'X-Iris-Authorization': 'Basic ' + a }; const p = comptePortail(); return p ? { Authorization: 'Basic ' + p } : {}; };
     // X-Iris-Authorization : le nginx du portail le préfère au cookie de connexion du portail (sinon l'utilisateur du portail écraserait le compte saisi ici)
 
+    let manuel = false;   // identifiants saisis dans le formulaire (par opposition à un compte resté en mémoire d'une visite précédente)
     function demanderIdentifiants(message) {
       document.getElementById('echec').textContent = message || '';
       const f = document.getElementById('connexion');
@@ -41,28 +45,19 @@
       f.onsubmit = e => {
         e.preventDefault();
         const u = document.getElementById('utilisateur').value, m = document.getElementById('motdepasse').value;
-        sessionStorage.setItem('iris-auth', btoa(unescape(encodeURIComponent(u + ':' + m))));
+        sessionStorage.setItem('iris-auth', btoa(unescape(encodeURIComponent(u + ':' + m)))); manuel = true;
         f.style.display = 'none';
         demarrer();
       };
     }
 
-    function demarrer() {
-      document.getElementById('erreur').textContent = '';
-      fetch('/api/mgmnt/', { headers: entete() })
-        .then(r => {
-          if (r.status === 401 || r.status === 403) { sessionStorage.removeItem('iris-auth'); demanderIdentifiants(sessionStorage.length ? '' : 'Identifiants refusés'); return null; }
-          if (!r.ok) throw new Error('/api/mgmnt/ : HTTP ' + r.status);
-          return r.json();
-        })
-        .then(apps => {
-          if (!apps) return;
-          const urls = apps
-            .filter(a => a.enabled && (a.swaggerSpec || SPEC_DETAILLEE[a.name]))
-            .map(a => ({ name: a.name + '  (' + a.namespace + ')', url: SPEC_DETAILLEE[a.name] || a.swaggerSpec, ordre: a.name.startsWith('/pharma') ? 0 : 1 }))
-            .sort((a, b) => a.ordre - b.ordre || a.name.localeCompare(b.name))
-            .map(({ name, url }) => ({ name, url }));
-          SwaggerUIBundle({
+    function afficher(urls, partiel) {
+      if (partiel) {
+        const e = document.getElementById('entete');
+        e.innerHTML += ' <a href="#" id="toutes" style="color:#9cf; margin-left:12px">Afficher toutes les API de l\'instance (compte administrateur)…</a>';
+        document.getElementById('toutes').onclick = ev => { ev.preventDefault(); demanderIdentifiants(); };
+      }
+      SwaggerUIBundle({
             urls,
             'urls.primaryName': urls[0] && urls[0].name,
             dom_id: '#swagger-ui',
@@ -74,11 +69,37 @@
             // spécifications et « Try it out » : toujours avec les identifiants saisis
             requestInterceptor: req => { Object.assign(req.headers, entete()); return req; }
           });
+    }
+
+    function demarrer() {
+      document.getElementById('erreur').textContent = '';
+      // SSO : avec le compte du portail (non administrateur), on liste les API du namespace PHARMA ; avec un compte saisi ici (administrateur), toutes celles de l'instance
+      const sso = !compteSaisi() && !!comptePortail();
+      fetch(sso ? '/api/mgmnt/v1/PHARMA/restapps' : '/api/mgmnt/', { headers: entete() })
+        .then(r => {
+          if (r.status === 401 || r.status === 403) {
+            // compte du portail sans droit de lister les API de l'instance : on affiche l'API PHARMA avec ce compte, et on propose l'accès complet
+            if (sso) { afficher([{ name: '/pharma/api  (PHARMA)', url: SPEC_DETAILLEE['/pharma/api'] }], true); return null; }
+            sessionStorage.removeItem('iris-auth');
+            if (!manuel && comptePortail()) { demarrer(); return null; }   // compte mémorisé devenu invalide : retour au compte du portail
+            manuel = false; demanderIdentifiants('Identifiants refusés'); return null;
+          }
+          if (!r.ok) throw new Error('/api/mgmnt/ : HTTP ' + r.status);
+          return r.json();
+        })
+        .then(apps => {
+          if (!apps) return;
+          const urls = apps
+            .filter(a => a.enabled && (a.swaggerSpec || SPEC_DETAILLEE[a.name]) && (!sso || a.namespace === 'PHARMA'))
+            .map(a => ({ name: a.name + '  (' + a.namespace + ')', url: SPEC_DETAILLEE[a.name] || a.swaggerSpec, ordre: a.name.startsWith('/pharma') ? 0 : 1 }))
+            .sort((a, b) => a.ordre - b.ordre || a.name.localeCompare(b.name))
+            .map(({ name, url }) => ({ name, url }));
+          afficher(urls, sso);
         })
         .catch(e => { document.getElementById('erreur').textContent = 'Impossible de lister les API : ' + e.message; });
     }
 
-    sessionStorage.getItem('iris-auth') ? demarrer() : demanderIdentifiants();
+    demarrer();
   </script>
 </body>
 </html>

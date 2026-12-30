@@ -79,14 +79,14 @@ c += card(30, 510, 260, 150, "Mobile, customer service, chatbot", "📱", BLUE, 
 c += card(30, 700, 260, 150, "Swagger UI", "🧭", AMBER, ["Every API of the instance", "OpenAPI 3 · basic login"], "Port 4304")
 piliers = [
     ("Applications", "🧩", AMBER, ["REST API <span class='mono'>/pharma/api</span>", "Catalogue, prices, stocks", "Orders, suggestions", "Validations, monitoring"], "API"),
-    ("Interoperability", "🔀", TEAL, ["pyprod production (Python)", "4 channels: portal, mobile, EDI, phone", "Order, logistics, receipt BPs", "Business Operations"], "pyprod"),
+    ("Interoperability", "🔀", TEAL, ["Production (Python)", "4 channels: portal, mobile, EDI, phone", "Order, logistics, receipt BPs", "Business Operations"], "Production"),
     ("Multi-model storage", "🗄️", VIOLET, ["Relational and objects", "Columnar: lines, movements", "Vectors (B2B assistant)", "Globals / SQL / documents"], "multi-model"),
     ("Analytics", "📊", BLUE, ["Cubes PharmaVentes, PharmaStocks", "Real-time sync (triggers)", "Analyzer, MDX, listings", "Ready for DSW"], "DeepSee"),
 ]
 for i, (t, ic, col, ls, s) in enumerate(piliers):
     c += card(355 + i * 225, 170, 210, 330, t, ic, col, ls, f"Pillar {i+1}")
-c += card(355, 520, 440, 150, "Human workflow", "👥", ROSE, ["Tasks \"Validation commandes\" / \"Direction commerciale\"", "pyprod BP (1 level) and graphical BPL (2 levels)"], "EnsLib.Workflow")
-c += card(815, 520, 420, 150, "Real-time simulators", "⚡", GREY, ["Orders on 4 channels", "Logistics progress, receipts, replenishment"], "pyprod")
+c += card(355, 520, 440, 150, "Human workflow", "👥", ROSE, ["Tasks \"Validation commandes\" / \"Direction commerciale\"", "1-level process and graphical 2-level process"], "EnsLib.Workflow")
+c += card(815, 520, 420, 150, "Real-time simulators", "⚡", GREY, ["Orders on 4 channels", "Logistics progress, receipts, replenishment"], "Production")
 c += card(355, 690, 880, 160, "Visual Trace · end-to-end traceability", "🔍", NAVY, ["Every order: API → BS → BP → human task → BO, in a single session", "Messages, queues, event logs: the whole human-workflow thread is visible"], "IRIS Management Portal")
 c += card(1295, 170, 275, 150, "Subsidiaries' ERP", "🏭", GREY, ["Reference data, prices, terms"], "Third-party system (simulated)")
 c += card(1295, 340, 275, 150, "Stocks and warehouses", "📦", GREY, ["5 branches, stocks, movements"], "Third-party system (simulated)")
@@ -104,7 +104,7 @@ cas = [
     ("2", "B2B conversational assistant", "💬", VIOLET, ["Natural-language questions", "Vector search on products", "Calls the same APIs as the portal", "Answers on stock, prices and orders"],
      ["VECTOR + index HNSW", "GET /catalogue"], "Coming soon", AMBER),
     ("3", "Stock-out prevention", "🚨", ROSE, ["Continuous low-stock detection", "Automatic replenishment (receipt flow)", "Availability and lead times adapted in the portal", "Operations: sourcing search"],
-     ["Cube PharmaStocks", "Flux logistique pyprod"], "Foundation available", TEAL),
+     ["Cube PharmaStocks", "Logistics flow"], "Foundation available", TEAL),
 ]
 c = ""
 for i, (n, t, ic, col, ls, eps, st, scol) in enumerate(cas):
@@ -114,7 +114,7 @@ for i, (n, t, ic, col, ls, eps, st, scol) in enumerate(cas):
              f"<div style='margin-top:14px'><span class='chip' style='background:{TINT[scol]};color:{scol}'>● {st}</span></div>")
     c += card(x, 130, 480, 560, f"Case #{n} · {t}", ic, col, ls, "", extra)
     c += f"<div class='abs' style='left:{x+395}px;top:145px;font-size:92px;font-weight:800;color:{TINT[col]};line-height:1'>{n}</div>"
-c += card(40, 720, 1520, 100, "One common foundation for the three cases", "🧱", NAVY, [], "", "<div class='sub' style='font-size:14px'>Synthetic data (231 products, 58 pharmacies, 5 branches, 24 months of history) · REST API · pyprod flows · real-time cubes · human workflow</div>")
+c += card(40, 720, 1520, 100, "One common foundation for the three cases", "🧱", NAVY, [], "", "<div class='sub' style='font-size:14px'>Synthetic data (231 products, 58 pharmacies, 5 branches, 24 months of history) · REST API · flows · real-time cubes · human workflow</div>")
 page("cas-usage", 1600, 860, "The three use cases of the demo", "From the pharmacist portal to stock-out prevention", c)
 
 # 3. Circuits -------------------------------------------------------------
@@ -132,8 +132,8 @@ c = ""
 c += card(40, 380, 220, 120, "POST /commandes", "📨", AMBER, [], "PHARMA REST API", "")
 c += card(300, 340, 250, 200, "ApiBS · business rules", "⚖️", TEAL, ["Amount &gt; €3,000 excl. VAT", "Expensive product, cold chain", "Stock shortage"], "Basket analysis")
 c += lane(130, "Simple order", TEAL, [pill("ApiBS", TEAL), pill("CommandeBP<br>(synchronous)", TEAL), pill("CommandeStoreBO", TEAL)], "No reason · immediate 201 response", "⚡")
-c += lane(350, "One-level validation (pyprod)", ROSE, [pill("ValidationBP", ROSE), pill("👤 pharmacien.resp<br>Approves", ROSE, True), pill("CommandeBP", ROSE)], "Reason detected, under €10,000 · 202 response (pending validation)", "👤")
-c += lane(570, "Two-level validation (graphical BPL)", VIOLET, [pill("BPL<br>DeuxNiveaux", VIOLET), pill("👤 Order<br>validation", ROSE, True), pill("👤 Sales<br>management", ROSE, True), pill("CommandeBP", VIOLET)], "Over €10,000 or circuit=bpl · 202 response", "🧬")
+c += lane(350, "One-level validation", ROSE, [pill("ValidationBP", ROSE), pill("👤 pharmacien.resp<br>Approves", ROSE, True), pill("CommandeBP", ROSE)], "Reason detected, under €10,000 · 202 response (pending validation)", "👤")
+c += lane(570, "Two-level validation (graphical process)", VIOLET, [pill("Process<br>DeuxNiveaux", VIOLET), pill("👤 Order<br>validation", ROSE, True), pill("👤 Sales<br>management", ROSE, True), pill("CommandeBP", VIOLET)], "Over €10,000 or 2-level circuit · 202 response", "🧬")
 c += card(1330, 330, 230, 220, "Order created", "✅", NAVY, ["Stock reserved", "Cubes updated", "Visual Trace of the session"], "")
 c += arrows(1600, 820, [
     ([(260, 440), (300, 440)], NAVY, False),
@@ -149,11 +149,11 @@ page("circuits-validation", 1600, 820, "One order, three paths", "The path is ch
 
 # 4. Scénarios ------------------------------------------------------------
 sc = [
-    ("1", "Real time", "⚡", GREY, "The pyprod production is running: orders on 4 channels, statuses moving forward, receipts.", "Management Portal: Production, Messages"),
+    ("1", "Real time", "⚡", GREY, "The production is running: orders on 4 channels, statuses moving forward, receipts.", "Management Portal: Production, Messages"),
     ("2", "Analytics", "📊", BLUE, "The cubes move live. Cell detail: listing of the boxes sold.", "Analyzer : PharmaVentes, PharmaStocks"),
     ("3", "Simple order", "🛒", TEAL, "Paracetamol ×2: order created without a human, trace of a single session.", "Pharmacist portal · Visual Trace"),
     ("4", "1-level validation", "👤", ROSE, "Adalimumab ×3: 202 pending validation. pharmacien.resp approves, the order is created.", "Workflow portal · Visual Trace"),
-    ("5", "2-level BPL", "🧬", VIOLET, "Adalimumab ×30: pharmacien.resp then direction.co. Graphical BPL process.", "BPL editor · Visual Trace"),
+    ("5", "2-level process", "🧬", VIOLET, "Adalimumab ×30: pharmacien.resp then direction.co. Graphical process.", "Process editor · Visual Trace"),
     ("6", "Every API", "🧭", AMBER, "Swagger UI: all the REST APIs of the instance, basic login.", "localhost:4304"),
 ]
 c = ""

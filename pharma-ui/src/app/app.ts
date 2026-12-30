@@ -1,6 +1,6 @@
 import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { Api, Simulation } from './api';
+import { Api, SWAGGER, Simulation } from './api';
 import { AuthService, DEMO_ACCOUNTS, DEMO_PASSWORD } from './auth';
 import { Retour } from './retour';
 import { vq } from './pages/view';
@@ -22,7 +22,10 @@ import { L, LANG, T, setLang } from './i18n';
           <a routerLink="/worklist" routerLinkActive="on"><i>✅</i>{{ t.worklist }}</a>
           <a routerLink="/order" routerLinkActive="on"><i>🛒</i>{{ t.newOrder }}</a>
           <a routerLink="/suivi" routerLinkActive="on"><i>📡</i>{{ t.follow }}</a>
-          <a [routerLink]="['/view']" [queryParams]="vq('/datamodel.html', L('Modèle de données', 'Data model'))" routerLinkActive="on"><i>🗺️</i>{{ L('Modèle de données', 'Data model') }}</a>
+          <a [routerLink]="['/view']" [queryParams]="vq('/datamodel.html', L('Modèle de données', 'Data model'))" routerLinkActive="on" [routerLinkActiveOptions]="{ exact: false, queryParams: 'exact', paths: 'subset', matrixParams: 'ignored', fragment: 'ignored' }"><i>🗺️</i>{{ L('Modèle de données', 'Data model') }}</a>
+          <a [routerLink]="['/view']" [queryParams]="vq(swagger, L('API (Swagger UI)', 'API (Swagger UI)'))" routerLinkActive="on" [routerLinkActiveOptions]="{ exact: false, queryParams: 'exact', paths: 'subset', matrixParams: 'ignored', fragment: 'ignored' }"><i>🔌</i>{{ L('API (Swagger UI)', 'API (Swagger UI)') }}</a>
+          <a [routerLink]="['/view']" [queryParams]="vq('/csp/pharma/EnsPortal.ProductionConfig.zen?$NAMESPACE=PHARMA', L('Production', 'Production'))" routerLinkActive="on" [routerLinkActiveOptions]="{ exact: false, queryParams: 'exact', paths: 'subset', matrixParams: 'ignored', fragment: 'ignored' }"><i>⚙️</i>{{ L('Production', 'Production') }}</a>
+          <a [routerLink]="['/view']" [queryParams]="vq('/csp/pharma/EnsPortal.MessageViewer.zen?$NAMESPACE=PHARMA', L('Messages', 'Messages'))" routerLinkActive="on" [routerLinkActiveOptions]="{ exact: false, queryParams: 'exact', paths: 'subset', matrixParams: 'ignored', fragment: 'ignored' }"><i>📨</i>{{ L('Messages', 'Messages') }}</a>
         </nav>
         <div class="sim">
           <div class="row"><b>{{ L('Simulateur', 'Simulator') }}</b>
@@ -72,6 +75,7 @@ import { L, LANG, T, setLang } from './i18n';
     }`,
 })
 export class App implements OnInit, OnDestroy {
+  protected readonly swagger = SWAGGER;
   protected readonly auth = inject(AuthService);
   /** Tiroir de navigation ouvert (petits écrans). */
   protected readonly menu = signal(false);

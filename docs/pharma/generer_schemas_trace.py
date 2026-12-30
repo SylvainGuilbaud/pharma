@@ -33,7 +33,7 @@ EN = {   # français -> anglais (appliqué au HTML avant rendu ; clés les plus 
     "En base (commande, journal des contrôles, tâches), dans la réponse de l'API et dans l'UI": "In the database (order, control journal, tasks), in the API response and in the UI",
     "Création de la session": "Session creation",
     "le Business Service reçoit l'entrée ; SessionId = 1er en-tête de message": "the Business Service receives the input; SessionId = first message header",
-    "lu par l'hôte pyprod à chaque étape": "read by the pyprod host at each step",
+    "lu par l'hôte à chaque étape": "read by the host at each step",
     "écrit par CommandeStoreBO via creer_commande": "written by CommandeStoreBO via creer_commande",
     "écrit par Fin Journal controles (..%SessionId)": "written by Fin Journal controles (..%SessionId)",
     "Tâche Workflow · colonne Session": "Workflow task · Session column",
@@ -58,7 +58,7 @@ EN = {   # français -> anglais (appliqué au HTML avant rendu ; clés les plus 
     "Séquence chronologique d'une commande": "Chronological sequence of an order",
     "De la création de la session à la livraison : chaque flèche est un message du même SessionId": "From session creation to delivery: every arrow is a message of the same SessionId",
     "1 · Session ouverte": "1 · Session opened", "2 · Contrôle de fonds": "2 · Funds control", "3 · Enregistrement": "3 · Recording", "4 · Logistique": "4 · Logistics",
-    "Portail / API": "Portal / API", "Pharma.BPL.ControleFonds": "Pharma.BPL.ControleFonds", "Fin (5 opérations)": "Fin (5 operations)", "Table Pharma.Commande": "Pharma.Commande table",
+    "Portail / API": "Portal / API", "Processus ContrôleFonds": "Funds-control process", "Fin (5 opérations)": "Fin (5 operations)", "Table Pharma.Commande": "Pharma.Commande table",
     "POST /commandes": "POST /commandes", "la session 175817 naît (SessionId)": "session 175817 is born (SessionId)",
     "Req · SendRequestSync": "Req · SendRequestSync",
     "Comptes, Budget, Trésorerie, Engagement": "Accounts, Budget, Treasury, Commitment",
@@ -148,7 +148,7 @@ def schemas():
     c += "<div class='abs' style='left:30px;top:520px;width:1520px;height:290px;border:3px solid #7a5af8;border-radius:18px;background:rgba(122,90,248,.05)'></div>"
     c += "<div class='lbl' style='left:44px;top:508px;color:#7a5af8;border:1.5px solid #7a5af8'>quelques dizaines de secondes plus tard · même session 175817 (forcée par LogistiqueBS)</div>"
     c += box(70, 200, 330, 70, "PharmaFlux.PortailBS", BLUE, "Business Service : ouvre la session")
-    c += box(540, 200, 220, 70, "Pharma.BPL.ControleFonds", VIOLET, "Req · SendRequestSync")
+    c += box(540, 200, 220, 70, "Processus ContrôleFonds", VIOLET, "Req · SendRequestSync")
     c += box(1130, 190, 180, 44, "Fin Comptes clients", TEAL); c += box(1330, 190, 180, 44, "Fin Budget global", TEAL)
     c += box(1130, 245, 180, 44, "Fin Tresorerie", TEAL); c += box(1330, 245, 180, 44, "Fin Engagement", TEAL)
     c += box(1230, 300, 180, 44, "Fin Journal controles", TEAL, "enregistre %SessionId")
@@ -176,7 +176,7 @@ def schemas():
     # 2. Où le numéro de session est mémorisé et utilisé -----------------------------------------------------------------------------------
     c = ""
     c += box(60, 140, 360, 90, "Création de la session", BLUE, "le Business Service reçoit l'entrée ; SessionId = 1er en-tête de message")
-    c += box(60, 290, 360, 80, "self.iris_host_object._SessionId", NAVY, "lu par l'hôte pyprod à chaque étape")
+    c += box(60, 290, 360, 80, "self.iris_host_object._SessionId", NAVY, "lu par l'hôte à chaque étape")
     c += box(540, 140, 420, 80, "Pharma.Commande.Session", VIOLET, "écrit par CommandeStoreBO via creer_commande")
     c += box(540, 250, 420, 80, "Pharma.Fin.Controle.Session", VIOLET, "écrit par Fin Journal controles (..%SessionId)")
     c += box(540, 360, 420, 80, "Tâche Workflow · colonne Session", VIOLET, "tâches de validation humaine")
@@ -226,7 +226,7 @@ def schemas():
     # 4. Diagramme de séquence chronologique ---------------------------------------------------------------------------------------------
     c = ""
     X = [130, 330, 540, 760, 970, 1170, 1370, 1570, 1790]      # centres des lignes de vie
-    noms = [("Portail / API", NAVY, ""), ("PharmaFlux.PortailBS", BLUE, "service"), ("Pharma.BPL.ControleFonds", VIOLET, "process"), ("Fin (5 opérations)", TEAL, "operations"),
+    noms = [("Portail / API", NAVY, ""), ("PharmaFlux.PortailBS", BLUE, "service"), ("Processus ContrôleFonds", VIOLET, "process"), ("Fin (5 opérations)", TEAL, "operations"),
             ("PharmaFlux.CommandeBP", VIOLET, "process"), ("CommandeStoreBO", TEAL, "operation"), ("Table Pharma.Commande", GREY, "base"), ("LogistiqueBS", AMBER, "service · timer"), ("LogistiqueBP / BO", VIOLET, "process · operation")]
     NB = 22   # lignes de la séquence (voir ci-dessous)
     HAUT = 215 + 64 * 19 + 44 * 3 + 130
