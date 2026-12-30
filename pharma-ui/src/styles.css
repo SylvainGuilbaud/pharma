@@ -1,4 +1,4 @@
-:root { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; color: #1c2a3d; --navy:#0b2545; --blue:#2f6fed; --teal:#13a89e; --rose:#e0556b; }
+:root { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; color: #1c2a3d; --navy:#0b2545; --blue:#373A8B; --teal:#6FB0AC; --rose:#e0556b; }
 body { margin: 0; background: #f2f5fa; }
 h1, h2, h3 { margin: 0 0 .8rem; }
 .muted { color: #667; } .error { color: #b00020; }

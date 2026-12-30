@@ -47,6 +47,9 @@ set sc=##class(Pharma.Setup).Application()
 // pivots de l'Analyzer protégés : Save / Delete refusés (EventClass de /csp/pharma)
 set sc=$system.OBJ.Load("/src/Pharma/API/Evenements.cls","ck") write "Evenements : ",$select(sc:"OK",1:$system.Status.GetErrorText(sc)),!
 set sc=##class(Pharma.Setup).ProtegerPivots()
+// tâche qui termine les processus REST DeepSee bloqués (panneaux vides)
+set sc=$system.OBJ.Load("/src/Pharma/Sim/NettoyerDeepSee.cls","ck") write "NettoyerDeepSee : ",$select(sc:"OK",1:$system.Status.GetErrorText(sc)),!
+set sc=##class(Pharma.Setup).NettoyageDeepSee()
 OS
 
 # --- DSW + MDX2JSON (téléchargés depuis GitHub, installés directement dans PHARMA) puis pivots et tableaux de bord DeepSee (src/Pharma/Analytics)

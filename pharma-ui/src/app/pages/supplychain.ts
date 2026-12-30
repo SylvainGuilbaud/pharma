@@ -131,7 +131,7 @@ const COULEUR_PONCT: Record<string, string> = { Early: VERT, OnTime: VERT, Late:
     .etat { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; } .etat > div { display: grid; gap: .15rem; }
     header { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem .6rem; } header h3 { margin: 0 0 .6rem; flex: 1 1 12rem; min-width: 0; }
     .src { color: #8793a6; font-size: .72rem; font-weight: 600; } button.mini { padding: .1rem .5rem; font-size: .8rem; }
-    .api { background: #f6f8fc; border-radius: 8px; padding: .5rem .7rem; margin-bottom: .6rem; font-size: .8rem; } .api pre { margin: .2rem 0 .5rem; white-space: pre-wrap; word-break: break-word; max-height: 14rem; overflow: auto; } .api b { color: #1d4ed8; }
+    .api { background: #f6f8fc; border-radius: 8px; padding: .5rem .7rem; margin-bottom: .6rem; font-size: .8rem; } .api pre { margin: .2rem 0 .5rem; white-space: pre-wrap; word-break: break-word; max-height: 14rem; overflow: auto; } .api b { color: #373A8B; }
     .tuiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .6rem; margin-bottom: 1rem; } .tuiles div { background: #f6f8fc; border-radius: 10px; padding: .5rem .7rem; display: grid; } .tuiles span { color: #5b6b82; font-size: .78rem; } .tuiles b { font-size: 1.3rem; }
     .natifs { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: .6rem; } .natif { background: #f6f8fc; border-radius: 12px; padding: .6rem .8rem; display: grid; gap: .15rem; } .natif .val { font-size: 1.8rem; font-weight: 700; } .natif small { color: #5b6b82; font-size: .72rem; }
     .scroll { max-height: 22rem; overflow: auto; }

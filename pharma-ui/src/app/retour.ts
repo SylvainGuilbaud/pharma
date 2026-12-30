@@ -16,7 +16,7 @@ export class Retour {
   /** Vrai si l'écran d'origine vient de mémoriser son état détaillé juste avant la navigation. */
   private fraiche = false;
   private static readonly TITRES: Record<string, string> = {
-    '/dashboard': 'Tableaux de bord', '/pilotage': 'Pilotage', '/scenarios': 'Scénarios de démo', '/worklist': 'Liste de travail', '/order': 'Nouvelle commande', '/suivi': 'Suivi',
+    '/dashboard': 'Tableaux de bord', '/pilotage': 'Pilotage', '/worklist': 'Liste de travail', '/order': 'Nouvelle commande', '/suivi': 'Suivi',
   };
 
   constructor() {

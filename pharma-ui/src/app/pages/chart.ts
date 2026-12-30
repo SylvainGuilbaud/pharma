@@ -7,7 +7,7 @@ Chart.defaults.font.family = "-apple-system, 'Helvetica Neue', Arial, sans-serif
 Chart.defaults.color = '#5b6b82';
 
 const abrege = (v: string | number) => (Number(v) >= 1000 ? Number(v) / 1000 + ' k' : v);
-export const PALETTE = ['#2f6fed', '#13a89e', '#f4a62a', '#e0556b', '#7a5af8', '#00b8d9', '#8793a6', '#36b37e'];
+export const PALETTE = ['#373A8B', '#6FB0AC', '#f4a62a', '#e0556b', '#7a5af8', '#00b8d9', '#8793a6', '#36b37e'];
 
 /** Graphique Chart.js réutilisable : (re)dessiné quand les données changent, sans animation parasite lors des rafraîchissements temps réel. */
 @Component({
@@ -50,7 +50,7 @@ export class ChartCmp implements OnDestroy {
       let x0: number, x1: number;
       if (this.drag) { x0 = Math.min(this.drag.x0, this.drag.x1); x1 = Math.max(this.drag.x0, this.drag.x1); }
       else { const f = this.fenetre(); if (!f) return; x0 = x.getPixelForValue(f.from); x1 = x.getPixelForValue(f.to); }
-      ctx.save(); ctx.fillStyle = 'rgba(47,111,237,.14)'; ctx.strokeStyle = '#2f6fed'; ctx.setLineDash([5, 4]);
+      ctx.save(); ctx.fillStyle = 'rgba(55,58,139,.14)'; ctx.strokeStyle = '#373A8B'; ctx.setLineDash([5, 4]);
       ctx.fillRect(x0, a.top, x1 - x0, a.bottom - a.top); ctx.strokeRect(x0, a.top, x1 - x0, a.bottom - a.top); ctx.restore();
     },
   };
@@ -62,9 +62,9 @@ export class ChartCmp implements OnDestroy {
       const { ctx, chartArea: a } = chart, n = this.cumul.length, k = Math.min(this.nSeuil, n - 1), py = y.getPixelForValue(this.cumul[k] ?? 0);
       const txt = `${k + 1} ${L('sur', 'of')} ${n} · ${(this.cumul[k] ?? 0).toLocaleString(LOCALE)} %`;
       ctx.save();
-      ctx.strokeStyle = '#e0556b'; ctx.lineWidth = 2; ctx.setLineDash([7, 4]); ctx.beginPath(); ctx.moveTo(a.left, py); ctx.lineTo(a.right, py); ctx.stroke(); ctx.setLineDash([]);
+      ctx.strokeStyle = '#6FB0AC'; ctx.lineWidth = 2; ctx.setLineDash([7, 4]); ctx.beginPath(); ctx.moveTo(a.left, py); ctx.lineTo(a.right, py); ctx.stroke(); ctx.setLineDash([]);
       ctx.font = '600 12px -apple-system, Arial, sans-serif'; const w = ctx.measureText(txt).width + 14, h = 20, ty = py - h - 4 < a.top ? py + 4 : py - h - 4;
-      ctx.fillStyle = '#e0556b'; ctx.beginPath(); ctx.roundRect(a.left + 6, ty, w, h, 6); ctx.fill();
+      ctx.fillStyle = '#6FB0AC'; ctx.beginPath(); ctx.roundRect(a.left + 6, ty, w, h, 6); ctx.fill();
       ctx.fillStyle = '#fff'; ctx.textBaseline = 'middle'; ctx.fillText(txt, a.left + 13, ty + h / 2);
       ctx.beginPath(); ctx.arc(a.right - 10, py, 6, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill(); ctx.stroke(); ctx.restore();   // poignée
     },
@@ -95,7 +95,7 @@ export class ChartCmp implements OnDestroy {
         labels,
         datasets: ds.map((d, i) => {
           const color = d.color ?? PALETTE[i % PALETTE.length];
-          if (pareto && i === 1) return { type: 'line' as const, label: d.label, data: d.data, yAxisID: 'y1', borderColor: '#e0556b', backgroundColor: '#e0556b', borderWidth: 2.5, tension: 0, pointRadius: 3, fill: false, order: 0 };
+          if (pareto && i === 1) return { type: 'line' as const, label: d.label, data: d.data, yAxisID: 'y1', borderColor: '#6FB0AC', backgroundColor: '#6FB0AC', borderWidth: 2.5, tension: 0, pointRadius: 3, fill: false, order: 0 };
           if (pareto && i === 0) return { label: d.label, data: d.data, backgroundColor: labels.map((_, k) => (k <= this.nSeuil ? color : color + '40')), borderColor: color, borderWidth: 0, borderRadius: 5 };
           return donut
             ? { label: d.label, data: d.data, backgroundColor: dim(labels.map((_, i) => PALETTE[i % PALETTE.length])), borderWidth: 2, borderColor: '#fff' }

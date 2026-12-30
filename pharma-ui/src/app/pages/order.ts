@@ -3,7 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { vq } from './view';
 import { Api, Dispo, GATEWAY, Pharmacie, ReponseCommande } from '../api';
-import { LOCALE, T } from '../i18n';
+import { L, LOCALE, T } from '../i18n';
 
 interface Ligne { produit: number; nom: string; quantite: number; prix: number; }
 const SEUIL_VALIDATION = 3000, SEUIL_BPL = 10000;
@@ -21,9 +21,14 @@ interface Recap { pharmacie: string; canal: string; circuit: string; remise: num
       <button class="sec" (click)="quick('paracétamol', 2)">{{ t.qSimple }}</button>
       <button class="sec" (click)="quick('adalimumab', 3)">{{ t.qCostly }}</button>
       <button class="sec" (click)="quick('adalimumab', 30, 'bpl')">{{ t.qTwo }}</button>
+      <h3>{{ L('Contrôle de fonds', 'Funds check') }}</h3>
+      <button class="sec" (click)="fonds('accepte')">{{ L('Commande acceptée', 'Accepted order') }}</button>
+      <button class="sec" (click)="fonds('suspendu')">{{ L('Compte suspendu', 'Suspended account') }}</button>
+      <button class="sec" (click)="fonds('plafond')">{{ L('Plafond par commande dépassé', 'Order ceiling exceeded') }}</button>
+      <button class="sec" (click)="fonds('tresorerie')">{{ L('Trésorerie insuffisante', 'Insufficient treasury') }}</button>
     </div>
     <div class="panel form">
-      <label>{{ t.pharmacy }}<select [(ngModel)]="pharmacie" (ngModelChange)="search()">@for (p of pharmacies(); track p.id) { <option [ngValue]="p.id">{{ p.nom }} ({{ p.ville }})</option> }</select></label>
+      <label>{{ t.pharmacy }}<select [(ngModel)]="pharmacie" (ngModelChange)="search()">@for (p of pharmacies(); track p.id) { <option [ngValue]="p.id">{{ p.nom }} ({{ p.ville }}){{ libReste(p) }}</option> }</select></label>
       <label>{{ t.channel }}<select [(ngModel)]="canal"><option>Portail</option><option>Mobile</option><option>EDI</option><option>Téléphone</option></select></label>
       <label>{{ t.circuit }}<select [(ngModel)]="circuit"><option value="">{{ t.circuitAuto }}</option><option value="pyprod">pyprod</option><option value="bpl">BPL</option></select></label>
     </div>
@@ -72,7 +77,7 @@ interface Recap { pharmacie: string; canal: string; circuit: string; remise: num
 })
 export class Order {
   private readonly api = inject(Api);
-  protected readonly t = T; protected readonly gw = GATEWAY; protected readonly vq = vq;
+  protected readonly t = T; protected readonly L = L; protected readonly gw = GATEWAY; protected readonly vq = vq;
   pharmacies = signal<Pharmacie[]>([]); found = signal<Dispo[]>([]); basket = signal<Ligne[]>([]);
   rep = signal<ReponseCommande | null>(null); recap = signal<Recap | null>(null); err = signal(''); trace = signal(''); busy = signal(false);
   pharmacie = 1; canal = 'Portail'; circuit = ''; q = '';
@@ -83,8 +88,9 @@ export class Order {
 
   constructor() {
     try { const d = JSON.parse(sessionStorage.getItem(Order.CLE) ?? 'null'); if (d) { this.rep.set(d.rep ?? null); this.err.set(d.err ?? ''); this.trace.set(d.trace ?? ''); this.recap.set(d.recap ?? null); } } catch { /* ignoré */ }
-    this.api.pharmacies().subscribe(p => { this.pharmacies.set(p); if (p.length) this.pharmacie = p[0].id; this.search(); }); }
+    this.api.pharmacies().subscribe(p => { this.pharmacies.set(p); if (p.length) this.pharmacie = p.reduce((m, x) => (x.resteBudget ?? -1) > (m.resteBudget ?? -1) ? x : m, p[0]).id; this.search(); }); }
   readonly seuil = SEUIL_VALIDATION; readonly seuilBpl = SEUIL_BPL;
+  libReste(p: Pharmacie) { return p.resteBudget == null ? '' : ` · ${L('reste', 'left')} ${Math.round(p.resteBudget).toLocaleString(LOCALE)} €`; }
   remise() { return this.pharmacies().find(p => p.id === this.pharmacie)?.remiseNegociee ?? 0; }
   net(prix: number) { return prix * (1 - this.remise() / 100); }
   total() { return this.basket().reduce((s, l) => s + this.net(l.prix) * (l.quantite || 0), 0); }
@@ -99,6 +105,17 @@ export class Order {
   remove(i: number) { this.basket.update(b => b.filter((_, k) => k !== i)); }
   quick(nom: string, n: number, circuit = '') {
     this.api.disponibilites(this.pharmacie, nom, 1).subscribe(r => { if (!r.length) { this.err.set(this.t.noProduct); return; } this.err.set(''); this.basket.set([{ produit: r[0].produit, nom: r[0].nom, quantite: n, prix: r[0].prix }]); this.circuit = circuit; });
+  }
+  /** Scénarios du contrôle de fonds : choisit le client adapté et remplit le panier ; la commande part avec « Envoyer ». */
+  fonds(cas: 'accepte' | 'suspendu' | 'plafond' | 'tresorerie') {
+    const ph = this.pharmacies();
+    const aise = ph.reduce((m, x) => (x.resteBudget ?? -1) > (m.resteBudget ?? -1) ? x : m, ph[0]);
+    // compte suspendu : resteBudget absent ; trésorerie : le client actif qui a le moins de reste (mais encore positif)
+    const suspendu = ph.find(p => p.resteBudget == null) ?? ph[0];
+    const juste = ph.filter(p => (p.resteBudget ?? 0) > 0).reduce((m, x) => (x.resteBudget as number) < (m.resteBudget as number) ? x : m, aise);
+    const [client, produit, qte] = cas === 'accepte' ? [aise, 'paracétamol', 2] : cas === 'suspendu' ? [suspendu, 'paracétamol', 2] : cas === 'plafond' ? [aise, 'adalimumab', 30] : [juste, 'adalimumab', 3] as const;
+    this.pharmacie = client.id; this.circuit = '';
+    this.quick(produit as string, qte as number);
   }
   send() {
     this.busy.set(true); this.err.set(''); this.trace.set(''); this.rep.set(null);

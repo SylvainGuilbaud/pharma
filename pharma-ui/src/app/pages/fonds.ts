@@ -102,7 +102,7 @@ const lignes = (g: Grille | null): Ligne[] => (g?.lignes ?? []).map(l => ({ nom:
     .panel { margin-bottom: 1rem; }
     header { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem .6rem; } header h3 { margin: 0 0 .6rem; flex: 1 1 12rem; min-width: 0; }
     .src { color: #8793a6; font-size: .72rem; font-weight: 600; } button.mini { padding: .1rem .5rem; font-size: .8rem; }
-    .api { background: #f6f8fc; border-radius: 8px; padding: .5rem .7rem; margin-bottom: .6rem; font-size: .8rem; } .api pre { margin: .2rem 0 .5rem; white-space: pre-wrap; word-break: break-word; } .api b { color: #1d4ed8; }
+    .api { background: #f6f8fc; border-radius: 8px; padding: .5rem .7rem; margin-bottom: .6rem; font-size: .8rem; } .api pre { margin: .2rem 0 .5rem; white-space: pre-wrap; word-break: break-word; } .api b { color: #373A8B; }
     .jauges { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .8rem; }
     .jauge { display: grid; justify-items: center; gap: .1rem; padding: .6rem .4rem .7rem; background: #f6f8fc; color: #0b2545; border: 2px solid transparent; border-radius: 14px; cursor: pointer; font: inherit; }
     .jauge:hover { background: #eef3fb; } .jauge.sel { border-color: var(--blue); background: #eaf1ff; } .jauge.total { background: #0b2545; color: #fff; } .jauge.total small { color: #c7d1e0; }

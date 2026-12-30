@@ -114,7 +114,7 @@ const mix = (a: number[], b: number[], t: number) => a.map((x, i) => Math.round(
     .bar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-bottom: 1rem; } .src { color: #8793a6; font-size: .75rem; font-weight: 600; }
     .cols { display: grid; grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr); gap: 1rem; } @media (max-width: 1000px) { .cols { grid-template-columns: 1fr; } }
     svg { width: 100%; max-height: 42rem; } .zoom { transition: transform .6s ease; transform-origin: 0 0; } path.dep { transition: opacity .4s; } .ag { font-size: 13px; font-weight: 700; fill: #0b2545; paint-order: stroke; stroke: #fff; stroke-width: 3px; }
-    .leg { display: flex; align-items: center; gap: .6rem; font-size: .8rem; color: #5b6b82; } .leg i.ag2 { background: linear-gradient(90deg, rgb(254, 224, 130), rgb(190, 30, 20)); } .leg i { flex: 1; max-width: 16rem; height: .6rem; border-radius: 4px; background: linear-gradient(90deg, #e8f0fe, #1d4ed8); }
+    .leg { display: flex; align-items: center; gap: .6rem; font-size: .8rem; color: #5b6b82; } .leg i.ag2 { background: linear-gradient(90deg, rgb(254, 224, 130), rgb(190, 30, 20)); } .leg i { flex: 1; max-width: 16rem; height: .6rem; border-radius: 4px; background: linear-gradient(90deg, #e8f0fe, #373A8B); }
     table { width: 100%; border-collapse: collapse; font-size: .9rem; } td { padding: .3rem .4rem; border-bottom: 1px solid #eef2f8; } td.n { text-align: right; font-variant-numeric: tabular-nums; }`,
 })
 export class Carte implements OnInit, OnDestroy {

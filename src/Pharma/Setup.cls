@@ -59,6 +59,37 @@ ClassMethod ProtegerPivots() As %Status
 	Quit tSC
 }
 
+/// Nom de la tâche planifiée qui termine les processus REST DeepSee bloqués.
+Parameter NETTOYAGETASK = "Nettoyage DeepSee PHARMA";
+
+/// Crée (ou remplace) la tâche « Nettoyage DeepSee PHARMA » (<class>Pharma.Sim.NettoyerDeepSee</class>), exécutée chaque minute. Idempotente.
+ClassMethod NettoyageDeepSee() As %Status
+{
+	Set tSC=$$$OK,tNS=$NAMESPACE
+	Try {
+		ZNSPACE "%SYS"
+		Set tRS=##class(%SQL.Statement).%ExecDirect(,"SELECT ID FROM %SYS.Task WHERE Name = ?",..#NETTOYAGETASK)
+		While tRS.%Next() { Do ##class(%SYS.Task).%DeleteId(tRS.%Get("ID")) }
+		Set tTask=##class(%SYS.Task).%New()
+		Set tTask.Name=..#NETTOYAGETASK
+		Set tTask.Description="Termine les processus REST DeepSee restés en attente (panneaux vides) ; répond aussi au bouton Réinitialiser DeepSee"
+		Set tTask.NameSpace="PHARMA"
+		Set tTask.TaskClass="Pharma.Sim.NettoyerDeepSee"
+		Set tTask.TimePeriod=0,tTask.TimePeriodEvery=1
+		Set tTask.DailyFrequency=1,tTask.DailyFrequencyTime=0,tTask.DailyIncrement=1
+		Set tTask.DailyStartTime=0,tTask.DailyEndTime=86399
+		Set tTask.StartDate=+$HOROLOG
+		Set tTask.Priority=0
+		Set tTask.RunAsUser="_SYSTEM"
+		Set tSC=tTask.%Save()
+		If $$$ISOK(tSC) Write "Tâche ",..#NETTOYAGETASK," : OK",!
+	} Catch ex {
+		Set tSC=ex.AsStatus()
+	}
+	ZNSPACE tNS
+	Quit tSC
+}
+
 /// Nom de la tâche planifiée de purge des messages d'interopérabilité de PHARMA.
 Parameter PURGETASK = "Purge PHARMA";
 
@@ -126,7 +157,7 @@ ClassMethod Workflow() As %Status
 		}
 		ZNSPACE tNS
 		// droits SQL du rôle de sécurité : les tables Pharma (lecture, écriture), les messages et les tâches de workflow (lecture)
-		For tGrant="GRANT SELECT,INSERT,UPDATE,DELETE ON SCHEMA Pharma TO "_..#ROLESECURITE,"GRANT SELECT ON SCHEMA Ens TO "_..#ROLESECURITE,"GRANT SELECT ON SCHEMA EnsLib_Workflow TO "_..#ROLESECURITE,"GRANT SELECT ON SCHEMA Pharma_Cube_Ventes TO "_..#ROLESECURITE,"GRANT SELECT ON SCHEMA Pharma_Cube_Stocks TO "_..#ROLESECURITE {
+		For tGrant="GRANT SELECT,INSERT,UPDATE,DELETE ON SCHEMA Pharma TO "_..#ROLESECURITE,"GRANT SELECT ON SCHEMA Ens TO "_..#ROLESECURITE,"GRANT SELECT ON SCHEMA EnsLib_Workflow TO "_..#ROLESECURITE,"GRANT SELECT ON SCHEMA Pharma_Cube_Ventes TO "_..#ROLESECURITE,"GRANT SELECT ON SCHEMA Pharma_Cube_Stocks TO "_..#ROLESECURITE,"GRANT SELECT ON SCHEMA Pharma_Cube_Fonds TO "_..#ROLESECURITE,"GRANT SELECT ON SCHEMA Pharma_Cube_Controles TO "_..#ROLESECURITE,"GRANT SELECT ON SCHEMA Pharma_Fin TO "_..#ROLESECURITE {
 			Set tRS=##class(%SQL.Statement).%ExecDirect(,tGrant)
 			If tRS.%SQLCODE<0 Write tGrant,": ",tRS.%Message,!
 		}

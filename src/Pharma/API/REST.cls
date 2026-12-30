@@ -219,7 +219,14 @@ ClassMethod Catalogue() As %Status
 
 ClassMethod Pharmacies() As %Status
 {
-	Quit ..Reponse(..Lignes("SELECT ID AS id, Nom AS nom, Ville AS ville, Departement AS departement, Region AS region, Groupement AS groupement, Entrepot->Nom AS agence, RemiseNegociee AS remiseNegociee FROM Pharma.Pharmacie ORDER BY Region, Ville, Nom"))
+	Set tL=..Lignes("SELECT ID AS id, Nom AS nom, Ville AS ville, Departement AS departement, Region AS region, Groupement AS groupement, Entrepot->Nom AS agence, RemiseNegociee AS remiseNegociee FROM Pharma.Pharmacie ORDER BY Region, Ville, Nom")
+	// budget restant de l'année pour les comptes actifs (accès objet : les utilisateurs du portail n'ont pas de privilège SQL sur le schéma Pharma_Fin)
+	Set tAn=##class(Pharma.Fin.Setup).AnneeCourante()
+	For i=0:1:tL.%Size()-1 {
+		Set tP=tL.%Get(i),tB=##class(Pharma.Fin.Budget).UneLigneOpen(tP.id,tAn)
+		If $ISOBJECT(tB),tB.StatutCompte="Actif" Set tP.resteBudget=tB.BudgetAnnuel-tB.Engage
+	}
+	Quit ..Reponse(tL)
 }
 
 ClassMethod Pharmacie(pId As %Integer) As %Status
@@ -369,7 +376,7 @@ ClassMethod PivotMdx() As %Status
 /// terminé, au mieux, les processus REST DeepSee en attente dont le client est parti. Réponse : {reinitialise, processusTermines}.
 ClassMethod DeepSeeReset() As %Status
 {
-	Set tTermines=0
+	Set tTermines=0,tErr=""
 	// processus REST DeepSee en attente (hors le processus courant) : terminés si les droits le permettent (sinon ignoré)
 	Try {
 		Set tRS=##class(%SQL.Statement).%ExecDirect(,"SELECT Pid FROM %SYS.ProcessQuery WHERE Routine LIKE '%DeepSee.REST%' AND State = 'HANG'")
@@ -377,11 +384,14 @@ ClassMethod DeepSeeReset() As %Status
 			If tRS.%Get("Pid")=$JOB Continue
 			If $SYSTEM.Process.Terminate(tRS.%Get("Pid")) Set tTermines=tTermines+1
 		}
-	} Catch {
+	} Catch tEx {
+		Set tErr=tEx.DisplayString()
 	}
+	// demande immédiate à la tâche « Nettoyage DeepSee PHARMA » (privilégiée) de terminer les processus bloqués
+	Set ^Pharma.Sim("NettoyerDeepSee")=1
 	Set tSC=##class(%DeepSee.Utils).%Reset()
 	If $$$ISERR(tSC) Quit ..Erreur(..#HTTP500INTERNALSERVERERROR,$SYSTEM.Status.GetErrorText(tSC))
-	Quit ..Reponse({"reinitialise":true,"processusTermines":(tTermines)})
+	Quit ..Reponse({"reinitialise":true,"processusTermines":(tTermines),"erreurTerminaison":($GET(tErr))})
 }
 
 /// GET /supplychain : état de la projection PHARMA -> Supply Chain Orchestrator (tables SC_Data.*) : dernière synchronisation, résumé, erreur éventuelle.
@@ -783,7 +793,7 @@ ClassMethod PiloterSimulation() As %Status
 
 ClassMethod EtatSimulation() As %DynamicObject [ Private ]
 {
-	Set tObj={"actif":(''##class(Pharma.Sim.Control).Actif()),"intervalleMessageSecondes":(##class(Pharma.Sim.Control).#INTERVALLEMESSAGE),"intervalleCommandeSecondes":(##class(Pharma.Sim.Control).#INTERVALLECOMMANDE),"intervalleWorkflowSecondes":(##class(Pharma.Sim.Control).#INTERVALLEWORKFLOW),"contournerFonds":(''##class(Pharma.Sim.Control).FondsContournes())}
+	Set tObj={"actif":(''##class(Pharma.Sim.Control).Actif()),"intervalleMessageSecondes":(##class(Pharma.Sim.Control).#INTERVALLEMESSAGE),"intervalleCommandeSecondes":(##class(Pharma.Sim.Control).#INTERVALLECOMMANDE),"intervalleWorkflowSecondes":(##class(Pharma.Sim.Control).#INTERVALLEWORKFLOW),"contournerFonds":(''##class(Pharma.Sim.Control).FondsContournes()),"statutsSeulement":(''##class(Pharma.Sim.Control).StatutsSeulement())}
 	Set tObj.commandes=+$GET(^Pharma.Sim("Stats","Commandes"))
 	Set tObj.workflows=+$GET(^Pharma.Sim("Stats","Workflows"))
 	Set tD=+$GET(^Pharma.Sim("Dernier","workflow"))

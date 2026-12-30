@@ -125,7 +125,7 @@ const SEUILS: Record<string, [number, number, number, number]> = {
     header { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem .6rem; } header h3 { margin: 0 0 .6rem; flex: 1 1 12rem; min-width: 0; }
     .src { color: #8793a6; font-size: .72rem; font-weight: 600; } button.mini { padding: .1rem .5rem; font-size: .8rem; }
     .flt { font-size: .8rem; color: #5b6b82; display: inline-flex; align-items: center; gap: .3rem; } .flt select { padding: .15rem .3rem; font-size: .85rem; }
-    .api { background: #f6f8fc; border-radius: 8px; padding: .5rem .7rem; margin-bottom: .6rem; font-size: .8rem; } .api pre { margin: .2rem 0 .5rem; white-space: pre-wrap; word-break: break-word; max-height: 14rem; overflow: auto; } .api b { color: #1d4ed8; }
+    .api { background: #f6f8fc; border-radius: 8px; padding: .5rem .7rem; margin-bottom: .6rem; font-size: .8rem; } .api pre { margin: .2rem 0 .5rem; white-space: pre-wrap; word-break: break-word; max-height: 14rem; overflow: auto; } .api b { color: #373A8B; }
     .meters { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .8rem; }
     .meter { display: grid; justify-items: center; gap: .1rem; padding: .6rem .4rem .7rem; background: #f6f8fc; border-radius: 14px; } .meter svg { width: 100%; max-width: 13rem; height: auto; } .meter small { color: #5b6b82; font-size: .75rem; }
     path { fill: none; stroke-width: 15; stroke-linecap: butt; } path.fond { stroke: #dfe5ef; } .pc { text-anchor: middle; font-size: 24px; font-weight: 700; fill: #0b2545; font-variant-numeric: tabular-nums; }

@@ -40,6 +40,14 @@ ClassMethod ContournerFonds(pOui As %Boolean = 1)
 	Set ^Pharma.Sim("ContournerFonds")=+pOui
 }
 
+/// Mode « changements d'état seulement » (activé par défaut) : le simulateur ne crée plus ni commande, ni réception, ni message de workflow ;
+/// il se contente de faire avancer les commandes existantes (Reçue > Préparée > Expédiée > Livrée). Désactiver avec <code>Do ##class(Pharma.Sim.Control).StatutsSeulement(0)</code>.
+ClassMethod StatutsSeulement(pOui As %Boolean) As %Boolean
+{
+	If $DATA(pOui) Set ^Pharma.Sim("StatutsSeuls")=+pOui
+	Quit +$GET(^Pharma.Sim("StatutsSeuls"),1)
+}
+
 ClassMethod Demarrer()
 {
 	Set ^Pharma.Sim("Actif")=1
@@ -55,6 +63,7 @@ ClassMethod Arreter()
 ClassMethod Autoriser(pType As %String = "message") As %Boolean
 {
 	If '..Actif() Quit 0
+	If ..StatutsSeulement() Quit 0
 	Set tNow=$PIECE($ZTIMESTAMP,",",1)*86400+$PIECE($ZTIMESTAMP,",",2)
 	Lock +^Pharma.Sim("Garde"):5
 	If '$TEST Quit 0

@@ -19,7 +19,6 @@ import { L, LANG, T, setLang } from './i18n';
         <nav (click)="menu.set(false)">
           <a routerLink="/dashboard" routerLinkActive="on"><i>📊</i>{{ L('Tableaux de bord', 'Dashboards') }}</a>
           <a routerLink="/pilotage" routerLinkActive="on"><i>🧭</i>{{ L('Pilotage', 'Steering') }}</a>
-          <a routerLink="/scenarios" routerLinkActive="on"><i>🎬</i>{{ L('Scénarios de démo', 'Demo scenarios') }}</a>
           <a routerLink="/worklist" routerLinkActive="on"><i>✅</i>{{ t.worklist }}</a>
           <a routerLink="/order" routerLinkActive="on"><i>🛒</i>{{ t.newOrder }}</a>
           <a routerLink="/suivi" routerLinkActive="on"><i>📡</i>{{ t.follow }}</a>
@@ -28,9 +27,9 @@ import { L, LANG, T, setLang } from './i18n';
         <div class="sim">
           <div class="row"><b>{{ L('Simulateur', 'Simulator') }}</b>
             <button class="sw" [class.on]="sim()?.actif" (click)="basculer()" [title]="L('Activer / arrêter tous les messages aléatoires', 'Start / stop all random messages')"><span></span></button></div>
-          <small>{{ sim()?.actif ? L('Actif : max 1 message / 15 s, 1 workflow / 15 min', 'Running: max 1 message / 15 s, 1 workflow / 15 min') : L('Arrêté : aucun message généré', 'Stopped: no message generated') }}</small>
+          <small>{{ etatSim() }}</small>
           <label class="byp" [title]="L('Le contrôle de fonds accepte toutes les commandes (aucun budget engagé) : tous les scénarios de démo aboutissent', 'Funds control accepts every order (no budget committed): all demo scenarios succeed')"><input type="checkbox" [checked]="sim()?.contournerFonds" (change)="contourner($any($event.target).checked)"> {{ L('Contourner la dotation globale', 'Bypass the global allocation') }}</label>
-          @if (sim()?.actif && (sim()?.prochainWorkflowDans ?? 0) > 0) { <small>{{ L('Prochain workflow possible dans', 'Next workflow possible in') }} {{ minutes() }} min</small> }
+          @if (sim()?.actif && !sim()?.statutsSeulement && (sim()?.prochainWorkflowDans ?? 0) > 0) { <small>{{ L('Prochain workflow possible dans', 'Next workflow possible in') }} {{ minutes() }} min</small> }
         </div>
         <div class="foot">
           <label>{{ t.switchUser }}
@@ -48,7 +47,7 @@ import { L, LANG, T, setLang } from './i18n';
     <main [class.full]="!auth.user()"><router-outlet /></main>`,
   styles: `
     :host { display: flex; min-height: 100vh; }
-    aside { width: 250px; flex: none; background: linear-gradient(180deg, #0b2545, #13407a); color: #dbe8ff; display: flex; flex-direction: column; padding: 1.2rem .9rem; position: sticky; top: 0; height: 100vh; box-sizing: border-box; }
+    aside { width: 250px; flex: none; background: linear-gradient(180deg, #0b2545, #373A8B); color: #dbe8ff; display: flex; flex-direction: column; padding: 1.2rem .9rem; position: sticky; top: 0; height: 100vh; box-sizing: border-box; }
     .logo { display: flex; gap: .7rem; align-items: center; padding: 0 .4rem 1.2rem; } .logo span { font-size: 1.8rem; } .logo b { color: #fff; letter-spacing: .08em; display: block; } .logo small { opacity: .7; }
     nav { display: grid; gap: .2rem; }
     nav a { color: #cfe0ff; text-decoration: none; padding: .6rem .8rem; border-radius: 10px; display: flex; gap: .7rem; align-items: center; font-weight: 500; }
@@ -90,6 +89,13 @@ export class App implements OnInit, OnDestroy {
   ngOnInit() { this.timer = setInterval(() => this.rafraichir(), 5000); this.rafraichir(); }
   ngOnDestroy() { clearInterval(this.timer); }
   private rafraichir() { if (this.auth.token()) this.api.simulation().subscribe({ next: s => this.sim.set(s), error: () => {} }); }
+  etatSim() {
+    const s = this.sim();
+    if (!s?.actif) return L('Arrêté : aucun message généré', 'Stopped: no message generated');
+    return s.statutsSeulement
+      ? L("Actif : changements d'état des commandes uniquement", 'Running: order status changes only')
+      : L('Actif : max 1 message / 15 s, 1 workflow / 15 min', 'Running: max 1 message / 15 s, 1 workflow / 15 min');
+  }
   minutes() { return Math.ceil((this.sim()?.prochainWorkflowDans ?? 0) / 60); }
   contourner(v: boolean) { this.api.contournerFonds(v).subscribe(s => this.sim.set(s)); }
   basculer() { this.api.piloterSimulation(!this.sim()?.actif).subscribe(s => this.sim.set(s)); }

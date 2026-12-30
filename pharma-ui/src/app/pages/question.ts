@@ -119,18 +119,18 @@ type Etape = Membre & { axe: Niveau };
     .saisie { display: flex; gap: .5rem; } .saisie input { flex: 1; font-size: 1.05rem; padding: .6rem .9rem; border: 1px solid #cfd8e6; border-radius: 10px; }
     button.ecoute { background: #e0556b; color: #fff; animation: pouls 1s infinite; } @keyframes pouls { 50% { opacity: .6; } }
     .puces { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; margin-top: .8rem; }
-    .puce { background: #eaf1ff; color: #2f6fed; border: 0; border-radius: 999px; padding: .25rem .8rem; font-size: .85rem; cursor: pointer; } .puce:hover { background: #d8e6ff; }
+    .puce { background: #eaf1ff; color: #373A8B; border: 0; border-radius: 999px; padding: .25rem .8rem; font-size: .85rem; cursor: pointer; } .puce:hover { background: #d8e6ff; }
     header { display: flex; align-items: baseline; gap: .6rem; } header h3 { margin: 0 0 .6rem; flex: 1; }
-    .fil { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; margin-bottom: .5rem; } .fil a { cursor: pointer; color: #2f6fed; }
+    .fil { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; margin-bottom: .5rem; } .fil a { cursor: pointer; color: #373A8B; }
     .src { color: #8793a6; font-size: .75rem; font-weight: 600; } .chart { height: 24rem; } .scroll { max-height: 26rem; overflow: auto; }
     .kpi b { font-size: 2.2rem; color: #0b2545; font-variant-numeric: tabular-nums; }
     table { border-collapse: collapse; width: 100%; } th, td { padding: .3rem .6rem; border-bottom: 1px solid #eef2f8; text-align: left; } td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
     tr.drillable { cursor: pointer; } tr.drillable:hover td { background: #f3f7ff; }
-    .sql { background: #f6f8fc; border-radius: 10px; padding: .6rem .9rem; margin-bottom: .6rem; } .sqlq { margin: .4rem 0; } .sqlq b { font-size: .8rem; color: #2f6fed; } button.actif { background: #2f6fed; color: #fff; }
+    .sql { background: #f6f8fc; border-radius: 10px; padding: .6rem .9rem; margin-bottom: .6rem; } .sqlq { margin: .4rem 0; } .sqlq b { font-size: .8rem; color: #373A8B; } button.actif { background: #373A8B; color: #fff; }
     h4 { margin: .9rem 0 .3rem; color: #0b2545; } table.lect { border-collapse: collapse; font-size: .85rem; } table.lect td { padding: .2rem .7rem .2rem 0; vertical-align: top; }
     pre { background: #f6f8fc; padding: .6rem; border-radius: 8px; white-space: pre-wrap; font-size: .8rem; }
     .fond { position: fixed; inset: 0; background: #0b254599; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 1.5rem; } .modale { width: min(640px, 100%); margin: 0; }
-    .h { display: flex; align-items: center; gap: .8rem; padding: .25rem 0; border-bottom: 1px solid #eef2f8; } .h a { flex: 1; cursor: pointer; color: #2f6fed; } button.mini { padding: .1rem .5rem; font-size: .8rem; }`,
+    .h { display: flex; align-items: center; gap: .8rem; padding: .25rem 0; border-bottom: 1px solid #eef2f8; } .h a { flex: 1; cursor: pointer; color: #373A8B; } button.mini { padding: .1rem .5rem; font-size: .8rem; }`,
 })
 export class Question {
   private readonly ds = inject(DeepSee);

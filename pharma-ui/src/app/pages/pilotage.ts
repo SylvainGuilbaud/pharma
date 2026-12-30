@@ -219,7 +219,7 @@ const ONGLETS: Record<Onglet, { titre: string; kpis: Kpi[]; panneaux: Panneau[] 
       }
     </div>`,
   styles: `
-    .api { background: #f6f8fc; border-radius: 8px; padding: .5rem .7rem; margin-bottom: .6rem; font-size: .8rem; } .api pre { margin: .2rem 0 .5rem; white-space: pre-wrap; word-break: break-word; } .api b { color: #1d4ed8; }
+    .api { background: #f6f8fc; border-radius: 8px; padding: .5rem .7rem; margin-bottom: .6rem; font-size: .8rem; } .api pre { margin: .2rem 0 .5rem; white-space: pre-wrap; word-break: break-word; } .api b { color: #373A8B; }
     .fenetre { background: #eaf1ff; border-radius: 10px; padding: .5rem .9rem; margin: 0 0 1rem; display: flex; gap: .7rem; align-items: center; flex-wrap: wrap; }
     .reset { margin-left: auto; display: inline-flex; align-items: center; gap: .6rem; }
     .tabs { display: flex; flex-wrap: wrap; gap: .5rem; margin: .8rem 0; }

@@ -4,7 +4,7 @@ import { vq } from './view';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { Analytique, Api, Exploration, FiltreMdx, GATEWAY, ListingSource, Supervision } from '../api';
-import { AuthService } from '../auth';
+import { AuthService, DEMO_PASSWORD } from '../auth';
 import { L, LOCALE } from '../i18n';
 import { ChartCmp } from './chart';
 import { Fonds } from './fonds';
@@ -36,7 +36,7 @@ interface PanelSpec { titre: string; type: 'bar' | 'line' | 'doughnut'; series: 
 interface KpiSpec { label: string; q?: string; expl?: { cube: Cube; mesures: string[] }; col?: number; libelle?: string; somme?: string[]; compte?: boolean; unite?: string; dec?: number; color: string; live?: boolean; lien?: string; sous?: { col: number; un: string; pl: string }; }
 interface Profil { id: string; icone: string; titre: string; sous: string; kpis: KpiSpec[]; panels: PanelSpec[]; }
 
-const BLEU = '#2f6fed', VERT = '#13a89e', AMBRE = '#f4a62a', ROSE = '#e0556b', VIOLET = '#7a5af8';
+const BLEU = '#373A8B', VERT = '#6FB0AC', AMBRE = '#f4a62a', ROSE = '#e0556b', VIOLET = '#7a5af8';
 const MES_KPI = ['CA', 'Quantite', 'Lignes', 'Remise'];
 const MES_FONDS = ['Budget', 'Engage', 'Reste', 'PctConso'], MES_CTRL = ['Controles', 'Rejets', 'MontantRejete', 'TauxRejet'];
 const ANNEE_COURANTE = String(new Date().getFullYear());
@@ -148,6 +148,9 @@ const rang = (f: { dim: string; hier: string; niveau: string }) => (NIVEAUX[cleN
 const INVALIDES: Record<Cube, string[]> = { ventes: ['Entrepot.H1.Region'], stocks: [], fonds: [], controles: [] };
 const valide = (cube: Cube, f: { dim: string; hier: string; niveau: string }) => DIM_CUBES[cube].includes(cleNiveau(f)) && !INVALIDES[cube].includes(`${cleNiveau(f)}.${f.niveau}`);
 
+/** Compte de démonstration imposé à chaque profil : passer d'un tableau de bord à l'autre (ou ouvrir la liste de travail) change d'utilisateur. Vue d'ensemble et Direction financière : direction.co. */
+const COMPTE_PAR_PROFIL: Record<string, string> = { pharmacie: 'pharmacien.resp', logistique: 'logistique.resp', direction: 'direction.co', global: 'direction.co', finance: 'direction.co' };
+const CLE_PROFIL = 'pharma_profil_cible';
 const PAR_UTILISATEUR: Record<string, string> = { 'pharmacien.resp': 'pharmacie', 'logistique.resp': 'logistique', 'direction.co': 'direction' };
 
 interface Filtre extends FiltreMdx { libelle: string; }
@@ -240,7 +243,7 @@ interface Filtre extends FiltreMdx { libelle: string; }
     .fil { font-size: .82rem; margin: -.2rem 0 .5rem; color: #5b6b82; } .fil a { cursor: pointer; color: var(--blue); font-weight: 600; } .fil a.cur { color: #0b2545; }
     .out { padding: 0 .5rem; margin-right: .4rem; font-size: .9rem; border-radius: 6px; background: #e5edff; color: var(--blue); }
     .outils { display: flex; gap: .4rem; justify-content: flex-end; margin: -.3rem 0 .5rem; } button.mini { padding: .1rem .6rem; font-size: .8rem; }
-    .api { background: #f6f8fc; border-radius: 8px; padding: .5rem .7rem; margin-bottom: .6rem; font-size: .8rem; } .api pre { margin: .2rem 0 0; white-space: pre-wrap; word-break: break-word; } .api b { color: #1d4ed8; } .src { color: #8793a6; font-size: .72rem; font-weight: 600; }
+    .api { background: #f6f8fc; border-radius: 8px; padding: .5rem .7rem; margin-bottom: .6rem; font-size: .8rem; } .api pre { margin: .2rem 0 0; white-space: pre-wrap; word-break: break-word; } .api b { color: #373A8B; } .src { color: #8793a6; font-size: .72rem; font-weight: 600; }
     .foot { text-align: right; font-size: .8rem; }
     .vide { color: #0f7d74; background: #dff5f2; border-radius: 10px; padding: 1.2rem; margin: 0; } .panel.empty { align-self: start; }
     .lhead { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
@@ -268,7 +271,7 @@ export class Dashboard implements OnInit, OnDestroy {
     this.router.navigate(['/view'], { queryParams: vq(`${GATEWAY}/csp/pharma/_DeepSee.UI.Analyzer.zen?PIVOT=${res.pivot}.pivot&$NAMESPACE=PHARMA`, 'Analyzer · ' + titre) });
   }
   /** Profil restauré au retour d'une page IRIS (Analyzer...), sinon celui de l'utilisateur. */
-  profilId = signal((() => { this.retour.restaurerSiPrecedent('/dashboard'); return this.retour.consommer<{ profil: string }>('dashboard')?.profil ?? PAR_UTILISATEUR[this.auth.user() ?? ''] ?? 'global'; })());
+  profilId = signal((() => { this.retour.restaurerSiPrecedent('/dashboard'); const cible = sessionStorage.getItem(CLE_PROFIL); sessionStorage.removeItem(CLE_PROFIL); return this.retour.consommer<{ profil: string }>('dashboard')?.profil ?? cible ?? PAR_UTILISATEUR[this.auth.user() ?? ''] ?? 'global'; })());
   profil = computed(() => PROFILS.find(p => p.id === this.profilId()) ?? PROFILS[3]);
   filtres = signal<Filtre[]>([]);
   cubeListing = signal<Cube>(this.profilId() === 'finance' ? 'controles' : 'ventes');
@@ -337,13 +340,24 @@ export class Dashboard implements OnInit, OnDestroy {
 
   ngOnInit() { this.load(); this.timer = setInterval(() => this.load(), 5000); }
   ngOnDestroy() { clearInterval(this.timer); }
+  /** Change d'utilisateur (compte de démo du profil) puis recharge l'application ; renvoie true si le changement est lancé. */
+  private changerUtilisateur(id: string, apres: () => void): boolean {
+    const compte = COMPTE_PAR_PROFIL[id];
+    if (!compte || compte === this.auth.user()) return false;
+    this.auth.login(compte, DEMO_PASSWORD); apres(); return true;
+  }
   choisir(id: string) {
+    if (this.changerUtilisateur(id, () => { sessionStorage.setItem(CLE_PROFIL, id); location.reload(); })) return;
     this.profilId.set(id); this.filtres.set([]);
     const fin = id === 'finance', cube = this.cubeListing();
     if (fin && cube !== 'controles' && cube !== 'fonds') this.cubeListing.set('controles'); else if (!fin && (cube === 'controles' || cube === 'fonds')) this.cubeListing.set('ventes');
     this.load();
   }
-  aller(url: string) { this.router.navigateByUrl(url); }
+  aller(url: string) {
+    // la liste de travail s'ouvre avec le compte du profil affiché (ex. direction.co pour la Direction commerciale)
+    if (url === '/worklist' && this.changerUtilisateur(this.profilId(), () => this.router.navigateByUrl(url).then(() => location.reload()))) return;
+    this.router.navigateByUrl(url);
+  }
   /** Visual Trace de la session d'une ligne du listing (colonne « Session trace » : listing du cube des ventes). */
   protected readonly vq = vq;
   traceUrl(session: string | number) { return `${GATEWAY}/csp/pharma/EnsPortal.VisualTrace.zen?SESSIONID=${session}&$NAMESPACE=PHARMA`; }

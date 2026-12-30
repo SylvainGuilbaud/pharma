@@ -16,7 +16,7 @@ export interface Tache {
 }
 export interface Produit { id: number; cip13: string; nom: string; dci: string; laboratoire: string; prixFabricant: number; froid: number; }
 export interface Dispo { produit: number; cip13: string; nom: string; dci: string; forme: string; laboratoire: string; prix: number; froid: number; stock: number; etat: 'Disponible' | 'Tendu' | 'Rupture'; }
-export interface Pharmacie { id: number; nom: string; ville: string; region: string; agence: string; remiseNegociee?: number; }
+export interface Pharmacie { id: number; nom: string; ville: string; region: string; agence: string; remiseNegociee?: number; resteBudget?: number | null; }
 export interface Supervision {
   production: string; etat: string; charge: number; commandes: number; statutsAvances: number; receptions: number; parStatut: { statut: string; n: number }[];
 }
@@ -25,7 +25,7 @@ export interface ReponseCommande {
 }
 
 export interface Analytique { colonnes: string[]; lignes: { libelle: string; valeurs: number[] }[]; /** requête MDX (cube) ou SQL (état opérationnel) exécutée par l'API */ mdx?: string; sql?: string; }
-export interface Simulation { actif: number; intervalleMessageSecondes: number; intervalleCommandeSecondes?: number; intervalleWorkflowSecondes: number; commandes: number; workflows: number; prochainWorkflowDans: number; contournerFonds?: boolean; }
+export interface Simulation { actif: number; intervalleMessageSecondes: number; intervalleCommandeSecondes?: number; intervalleWorkflowSecondes: number; commandes: number; workflows: number; prochainWorkflowDans: number; contournerFonds?: boolean; statutsSeulement?: boolean; }
 
 export interface Membre { libelle: string; cle: string; valeurs: number[]; }
 export interface Exploration { colonnes: string[]; lignes: Membre[]; mdx?: string; }
