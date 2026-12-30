@@ -1,5 +1,16 @@
 {
+    "intersystems.servers":{
+        "pharma": {
+            "webServer": {
+            "scheme": "http",
+            "host": "localhost",
+            "port": 4304
+        },
+        "username": "_system"
+    }},
     "objectscript.conn": {
-        "active": false
+        "active": true,
+        "server": "pharma",
+        "ns": "PHARMA"
     }
 }

@@ -44,6 +44,9 @@ fi
 # --- application web de l'API (le CPF merge la crée ; ce rattrapage couvre une instance dont le CPF est antérieur)
 os PHARMA <<'OS'
 set sc=##class(Pharma.Setup).Application()
+// pivots de l'Analyzer protégés : Save / Delete refusés (EventClass de /csp/pharma)
+set sc=$system.OBJ.Load("/src/Pharma/API/Evenements.cls","ck") write "Evenements : ",$select(sc:"OK",1:$system.Status.GetErrorText(sc)),!
+set sc=##class(Pharma.Setup).ProtegerPivots()
 OS
 
 # --- DSW + MDX2JSON (téléchargés depuis GitHub, installés directement dans PHARMA) puis pivots et tableaux de bord DeepSee (src/Pharma/Analytics)

@@ -39,6 +39,26 @@ ClassMethod Application() As %Status
 	Quit tSC
 }
 
+/// Protège les pivots affichés dans l'Analyzer (application web <code>/csp/pharma</code>) : enregistrer / supprimer un pivot est refusé par
+/// <class>Pharma.API.Evenements</class> (EventClass de l'application). Idempotente ; à exécuter une fois la classe chargée.
+ClassMethod ProtegerPivots() As %Status
+{
+	Set tSC=$$$OK,tNS=$NAMESPACE
+	Try {
+		ZNSPACE "%SYS"
+		Set tSC=##class(Security.Applications).Get("/csp/pharma",.tProps)
+		If $$$ISOK(tSC)&&($GET(tProps("EventClass"))'="Pharma.API.Evenements") {
+			Set tProps("EventClass")="Pharma.API.Evenements"
+			Set tSC=##class(Security.Applications).Modify("/csp/pharma",.tProps)
+			Write "/csp/pharma : pivots protégés (EventClass) : ",$SELECT(tSC:"OK",1:$SYSTEM.Status.GetErrorText(tSC)),!
+		}
+	} Catch ex {
+		Set tSC=ex.AsStatus()
+	}
+	ZNSPACE tNS
+	Quit tSC
+}
+
 /// Nom de la tâche planifiée de purge des messages d'interopérabilité de PHARMA.
 Parameter PURGETASK = "Purge PHARMA";
 

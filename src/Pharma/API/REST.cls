@@ -35,6 +35,7 @@ XData UrlMap [ XMLNamespace = "http://www.intersystems.com/urlmap" ]
   <Route Url="/supervision" Method="GET" Call="Supervision"/>
   <Route Url="/analytics/:requete" Method="GET" Call="Analytique"/>
   <Route Url="/pivot-mdx" Method="POST" Call="PivotMdx"/>
+  <Route Url="/deepsee-reset" Method="POST" Call="DeepSeeReset"/>
   <Route Url="/mdx-sql" Method="POST" Call="MdxSql"/>
   <Route Url="/supplychain" Method="GET" Call="SupplyChain"/>
   <Route Url="/supplychain" Method="POST" Call="SupplyChainSync"/>
@@ -184,6 +185,17 @@ ClassMethod Lignes(pSQL As %String, pArgs...) As %DynamicArray [ Private ]
 	Quit tArr
 }
 
+/// Corps JSON de la requête, décodé en UTF-8 : %request.Content est un flux binaire dont les octets UTF-8 (« é » = 2 octets) seraient sinon lus comme des caractères
+/// isolés (« Ã© »), ce qui corrompt les accents des titres et des requêtes MDX envoyés à l'Analyzer.
+ClassMethod CorpsJSON() As %DynamicAbstractObject [ Private ]
+{
+	Set tTxt=""
+	Do %request.Content.Rewind()
+	While '%request.Content.AtEnd { Set tTxt=tTxt_%request.Content.Read(32000) }
+	If '$ZISWIDE(tTxt) Set tTxt=$ZCONVERT(tTxt,"I","UTF8")   // déjà décodé (caractères > 255) : laissé tel quel
+	Quit {}.%FromJSON(tTxt)
+}
+
 ClassMethod Reponse(pObj As %DynamicAbstractObject, pStatut As %String = {..#HTTP200OK}) As %Status [ Private ]
 {
 	Set %response.Status=pStatut
@@ -279,7 +291,7 @@ ClassMethod PivotMdx() As %Status
 {
 	Set tBody=""
 	Try {
-		Set tBody={}.%FromJSON(%request.Content)
+		Set tBody=..CorpsJSON()
 	} Catch {
 		Set tBody=""
 	}
@@ -352,6 +364,26 @@ ClassMethod PivotMdx() As %Status
 	Quit ..Reponse({"pivot":("Pharma/Questions/"_(tNom))})
 }
 
+/// POST /deepsee-reset : réinitialise DeepSee (namespace PHARMA) quand les requêtes des tableaux de bord restent bloquées : arrête les agents en arrière-plan,
+/// efface les tâches en attente et le cache des résultats (<method>%DeepSee.Utils.%Reset</method> ; les données des cubes ne sont pas touchées), après avoir
+/// terminé, au mieux, les processus REST DeepSee en attente dont le client est parti. Réponse : {reinitialise, processusTermines}.
+ClassMethod DeepSeeReset() As %Status
+{
+	Set tTermines=0
+	// processus REST DeepSee en attente (hors le processus courant) : terminés si les droits le permettent (sinon ignoré)
+	Try {
+		Set tRS=##class(%SQL.Statement).%ExecDirect(,"SELECT Pid FROM %SYS.ProcessQuery WHERE Routine LIKE '%DeepSee.REST%' AND State = 'HANG'")
+		While tRS.%Next() {
+			If tRS.%Get("Pid")=$JOB Continue
+			If $SYSTEM.Process.Terminate(tRS.%Get("Pid")) Set tTermines=tTermines+1
+		}
+	} Catch {
+	}
+	Set tSC=##class(%DeepSee.Utils).%Reset()
+	If $$$ISERR(tSC) Quit ..Erreur(..#HTTP500INTERNALSERVERERROR,$SYSTEM.Status.GetErrorText(tSC))
+	Quit ..Reponse({"reinitialise":true,"processusTermines":(tTermines)})
+}
+
 /// GET /supplychain : état de la projection PHARMA -> Supply Chain Orchestrator (tables SC_Data.*) : dernière synchronisation, résumé, erreur éventuelle.
 ClassMethod SupplyChain() As %Status
 {
@@ -372,7 +404,7 @@ ClassMethod MdxSql() As %Status
 {
 	Set tBody=""
 	Try {
-		Set tBody={}.%FromJSON(%request.Content)
+		Set tBody=..CorpsJSON()
 	} Catch {
 		Set tBody=""
 	}
@@ -426,7 +458,7 @@ ClassMethod PasserCommande() As %Status
 {
 	Set tBody=""
 	Try {
-		Set tBody={}.%FromJSON(%request.Content)
+		Set tBody=..CorpsJSON()
 	} Catch {
 		Set tBody=""
 	}
@@ -521,7 +553,7 @@ ClassMethod Decider(pId As %Integer) As %Status
 {
 	Set tBody=""
 	Try {
-		Set tBody={}.%FromJSON(%request.Content)
+		Set tBody=..CorpsJSON()
 	} Catch {
 		Set tBody=""
 	}
@@ -743,7 +775,7 @@ ClassMethod Simulation() As %Status
 /// POST /simulation {"actif": true|false, "contournerFonds": true|false} (contournerFonds : le contrôle de fonds accepte tout, pour que tous les scénarios aboutissent) : active ou arrête la génération de tous les messages simulés (commandes, logistique, réceptions, workflow).
 ClassMethod PiloterSimulation() As %Status
 {
-	Set tBody={}.%FromJSON(%request.Content)
+	Set tBody=..CorpsJSON()
 	If tBody.%IsDefined("actif") { If tBody.actif { Do ##class(Pharma.Sim.Control).Demarrer() } Else { Do ##class(Pharma.Sim.Control).Arreter() } }
 	If tBody.%IsDefined("contournerFonds") Do ##class(Pharma.Sim.Control).ContournerFonds(''tBody.contournerFonds)
 	Quit ..Reponse(..EtatSimulation())

@@ -1,8 +1,24 @@
-# Surcharge pour EC2 : seul le portail nginx (4304) est public ; web gateway (8580) et superserver restent sur 127.0.0.1
+# Surcharge EC2. pharma-ui n'est plus publié : il est joint par l'nginx (443, TLS Let's Encrypt) du déploiement iris-health-training,
+# via son réseau Docker, sous le nom pharma.63-177-72-122.sslip.io. Web gateway (8580) et superserver (42972) restent sur 127.0.0.1.
+# Les mots de passe viennent du fichier .env (non versionné, mode 600).
 services:
+  iris:
+    environment:
+      - IRIS_PASSWORD=${IRIS_PASSWORD}
+      - JUPYTER_TOKEN=${JUPYTER_TOKEN}
+      - PHARMA_DEMO_PASSWORD=${PHARMA_DEMO_PASSWORD}
   webgateway:
     ports: !override
       - "127.0.0.1:8580:80"
   pharma-ui:
-    ports: !override
-      - "4304:80"
+    build:
+      context: ./pharma-ui
+      args:
+        DEMO_PASSWORD: ${PHARMA_DEMO_PASSWORD}
+    ports: !override []
+    networks: [pharma-net, front]
+
+networks:
+  front:
+    name: iris-health-training_default
+    external: true

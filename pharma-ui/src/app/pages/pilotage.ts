@@ -15,11 +15,11 @@ import { Question } from './question';
 import { DetailPopup } from './detail-popup';
 import { vq } from './view';
 
-type Onglet = 'ventes' | 'stocks' | 'jour' | 'fonds' | 'indicateurs' | 'supplychain' | 'carte' | 'question';
+type Onglet = 'ventes' | 'stocks' | 'jour' | 'fonds' | 'pareto' | 'indicateurs' | 'supplychain' | 'carte' | 'question';
 type Cube = 'PharmaVentes' | 'PharmaStocks' | 'PharmaFonds' | 'PharmaControles';
 /** Un panneau : une requête DeepSee (pivot enregistré ou MDX sur un cube) affichée en graphique ou en tableau. */
 interface Panneau {
-  id: string; titre: string; type: 'bar' | 'line' | 'doughnut' | 'table'; large?: boolean; horizontal?: boolean; chrono?: boolean; recentPremier?: boolean; fenetre?: boolean; drill?: Drill; cols?: number[]; unite?: string;
+  id: string; titre: string; type: 'bar' | 'line' | 'doughnut' | 'table' | 'pareto'; large?: boolean; horizontal?: boolean; chrono?: boolean; recentPremier?: boolean; fenetre?: boolean; drill?: Drill; cols?: number[]; /** Pareto : mesure (colonne) affichée au départ, les autres sont proposées en bascule. */ colDef?: number; unite?: string;
   pivot?: string; filtres?: string[]; mdx?: string;
   /** Clic sur une ligne = lignes sources directement : cube, contexte fixe et niveau du membre de la ligne. */
   ligneSource?: { cube: Cube; contexte: Membre[]; dim: string; hier: string; niveau: string };
@@ -83,6 +83,15 @@ const ONGLETS: Record<Onglet, { titre: string; kpis: Kpi[]; panneaux: Panneau[] 
       { id: 'f9', titre: L('15 clients au budget le plus consommé', 'Top 15 customers by budget used'), type: 'table', large: true, mdx: `SELECT ${MES_F} ON 0, TOPCOUNT([Pharmacie].[H1].[Pharmacie].Members,15,[Measures].[PctConso]) ON 1 ${F} ${AN_F}`, drill: DR_FONDS(['Budget', 'Reste']) },
     ],
   },
+  pareto: {
+    titre: 'Pareto', kpis: [], panneaux: [
+      { id: 'v10', titre: L('Ventes · Classes thérapeutiques (ATC)', 'Sales · Therapeutic classes (ATC)'), type: 'pareto', pivot: 'V_Classes_ATC', drill: { cube: 'PharmaVentes', mesures: ['CA'] } },
+      { id: 'v11', titre: L('Ventes · Régions', 'Sales · Regions'), type: 'pareto', pivot: 'V_CA_Region', drill: { cube: 'PharmaVentes', mesures: ['CA'] } },
+      { id: 's9', titre: L('Stocks · Régions', 'Stocks · Regions'), type: 'pareto', pivot: 'S_Stock_Region', drill: { cube: 'PharmaStocks', mesures: ['Valeur'] } },
+      { id: 'f10', titre: L('Fonds · Motifs de rejet', 'Funds · Rejection reasons'), type: 'pareto', mdx: `SELECT {[Measures].[Rejets],[Measures].[MontantRejete]} ON 0, NON EMPTY [Motif].[H1].[Motif].Members ON 1 ${C} ${REJETEES}`, drill: DR_REJETS },
+      { id: 'f11', titre: L('Fonds · Groupements', 'Funds · Groups'), type: 'pareto', colDef: 1, mdx: `SELECT {[Measures].[Rejets],[Measures].[MontantRejete]} ON 0, NON EMPTY [Groupement].[H1].[Groupement].Members ON 1 ${C} ${REJETEES}`, drill: DR_REJETS },
+    ],
+  },
   indicateurs: { titre: L('Indicateurs', 'Indicators'), kpis: [], panneaux: [] },
   supplychain: { titre: 'Supply Chain', kpis: [], panneaux: [] },
   carte: { titre: L('Carte', 'Map'), kpis: [], panneaux: [] },
@@ -135,6 +144,12 @@ const ONGLETS: Record<Onglet, { titre: string; kpis: Kpi[]; panneaux: Panneau[] 
       'Dashboards fed by the IRIS DeepSee REST API: saved pivots and MDX queries on the PharmaVentes and PharmaStocks cubes (refreshed every 10 s).') }}</p>
     <div class="tabs">
       @for (o of onglets; track o) { <button [class.sec]="onglet() !== o" (click)="choisir(o)">{{ def[o].titre }}</button> }
+      <span class="reset"><button class="mini" [class.sec]="!bloque()" [disabled]="reinit() === 'cours'" (click)="reinitialiser()"
+        [title]="L('Réinitialise DeepSee (agents, tâches en attente, cache des résultats ; les données des cubes ne sont pas touchées) : à utiliser quand les panneaux restent vides ou en erreur', 'Reset DeepSee (agents, pending tasks, result cache; cube data is untouched): use it when panels stay empty or in error')">
+        {{ reinit() === 'cours' ? '⏳' : '↻' }} {{ L('Réinitialiser DeepSee', 'Reset DeepSee') }}</button>
+        @if (reinit() === 'ok') { <small class="src">✓ {{ L('DeepSee réinitialisé', 'DeepSee reset') }}</small> }
+        @if (reinit() === 'erreur') { <small class="error">{{ L('Réinitialisation impossible', 'Reset failed') }}</small> }
+        @else if (bloque() && reinit() !== 'ok') { <small class="src">{{ L('Des panneaux sont en erreur ou ne répondent pas', 'Some panels are failing or not responding') }}</small> }</span>
     </div>
     @if (onglet() === 'carte') { <app-carte (lien)="memoriser($event)" /> }
     @if (onglet() === 'question') { <app-question /> }
@@ -162,6 +177,9 @@ const ONGLETS: Record<Onglet, { titre: string; kpis: Kpi[]; panneaux: Panneau[] 
         <section class="panel" [class.large]="p.large" [class.plein]="agrandi() === p.id">
           <header><h3>{{ p.titre }}</h3>
             <span class="src">{{ chemin(p).length ? 'MDX · drill-down' : p.pivot ? 'Pivot · ' + p.pivot : 'MDX' }}</span>
+            @if (p.type === 'pareto' && mode(p) === 'graphique' && toutesColonnes(p).length > 1) {
+              <span class="bascule" [title]="L('Mesure analysée', 'Measure analysed')">@for (c of toutesColonnes(p); track $index; let i = $index) { <button class="mini" [class.sec]="i !== colActive(p)" (click)="choisirCol(p, i)">{{ c }}</button> }</span>
+            }
             @if (p.drill) { <button class="sec mini dim" (click)="ouvrirDimensions(p)" [title]="L('Afficher par une autre dimension du cube (ou clic droit sur un élément)', 'Show by another cube dimension (or right-click an item)')">⤵</button> }
             <button class="sec mini" (click)="agrandir(p)" [title]="agrandi() === p.id ? L('Revenir à la taille initiale (Échap)', 'Back to normal size (Esc)') : L('Afficher en grand', 'Enlarge')">{{ agrandi() === p.id ? '⤡' : '⤢' }}</button>
             <button class="sec mini" (click)="basculer(p)" [title]="mode(p) === 'graphique' ? L('Afficher le tableau de données', 'Show the data table') : L('Afficher le graphique', 'Show the chart')">{{ mode(p) === 'graphique' ? '▦' : '📊' }}</button>
@@ -203,6 +221,7 @@ const ONGLETS: Record<Onglet, { titre: string; kpis: Kpi[]; panneaux: Panneau[] 
   styles: `
     .api { background: #f6f8fc; border-radius: 8px; padding: .5rem .7rem; margin-bottom: .6rem; font-size: .8rem; } .api pre { margin: .2rem 0 .5rem; white-space: pre-wrap; word-break: break-word; } .api b { color: #1d4ed8; }
     .fenetre { background: #eaf1ff; border-radius: 10px; padding: .5rem .9rem; margin: 0 0 1rem; display: flex; gap: .7rem; align-items: center; flex-wrap: wrap; }
+    .reset { margin-left: auto; display: inline-flex; align-items: center; gap: .6rem; }
     .tabs { display: flex; flex-wrap: wrap; gap: .5rem; margin: .8rem 0; }
     .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 1rem; margin-bottom: 1rem; }
     .kpi { background: #fff; border-radius: 14px; padding: 1rem 1.2rem; box-shadow: 0 2px 10px #0b254514; border-left: 5px solid var(--blue); display: grid; gap: .2rem; }
@@ -230,7 +249,7 @@ export class Pilotage implements OnInit, OnDestroy {
   private readonly router = inject(Router);
   protected readonly L = L; protected readonly vq = vq;
   protected readonly def = ONGLETS;
-  protected readonly onglets: Onglet[] = ['ventes', 'stocks', 'jour', 'fonds', 'indicateurs', 'supplychain', 'carte', 'question'];
+  protected readonly onglets: Onglet[] = ['ventes', 'stocks', 'jour', 'fonds', 'pareto', 'indicateurs', 'supplychain', 'carte', 'question'];
   onglet = signal<Onglet>('ventes');
   donnees = signal<Record<string, Grille>>({});
   erreurs = signal<Record<string, string>>({});
@@ -260,9 +279,29 @@ export class Pilotage implements OnInit, OnDestroy {
       if (p) { this.voirDetail(p, e.detail!.extra); this.pageDetail.set({ page: e.detail!.page ?? 0, taille: e.detail!.taille ?? 25 }); }
     }
     for (const c of ['PharmaVentes', 'PharmaStocks', 'PharmaFonds', 'PharmaControles']) this.ds.niveaux(c).subscribe(n => this.niv.update(m => ({ ...m, [c]: n })));
-    this.charger(); this.timer = setInterval(() => this.charger(), 10000); }
+    this.charger(); this.timer = setInterval(() => { this.evaluerBlocage(); this.charger(); }, 10000); }
+  /** Panneaux sans donnée 20 s après l'ouverture de l'onglet, ou en erreur : propose la réinitialisation de DeepSee. */
+  private evaluerBlocage() {
+    const d = ONGLETS[this.onglet()], ids = [...d.kpis.map(k => k.id), ...d.panneaux.map(p => p.id)];
+    const sansDonnee = ids.some(id => !this.donnees()[id]) && Date.now() - this.depuis > 20000;
+    this.bloque.set(sansDonnee || ids.some(id => !!this.erreurs()[id]));
+  }
   ngOnDestroy() { clearInterval(this.timer); }
-  choisir(o: Onglet) { this.agrandi.set(null); this.onglet.set(o); this.charger(); }
+  /** Réinitialisation de DeepSee (POST /pharma/api/deepsee-reset) : les panneaux restent vides ou en erreur quand les requêtes DeepSee sont bloquées. */
+  reinit = signal<'repos' | 'cours' | 'ok' | 'erreur'>('repos');
+  /** Au moins un panneau ou indicateur de l'onglet en erreur, ou sans réponse depuis plus de 20 s. */
+  bloque = signal(false);
+  private depuis = Date.now();
+  async reinitialiser() {
+    if (this.reinit() === 'cours') return;
+    this.reinit.set('cours');
+    try {
+      await firstValueFrom(this.http.post('/pharma/api/deepsee-reset', {}));
+      this.donnees.set({}); this.erreurs.set({}); this.bloque.set(false); this.depuis = Date.now(); this.reinit.set('ok'); this.charger();
+      setTimeout(() => this.reinit() === 'ok' && this.reinit.set('repos'), 6000);
+    } catch { this.reinit.set('erreur'); setTimeout(() => this.reinit.set('repos'), 6000); }
+  }
+  choisir(o: Onglet) { this.agrandi.set(null); this.onglet.set(o); this.depuis = Date.now(); this.bloque.set(false); this.charger(); }
 
   /** Chemin de drill-down de chaque panneau (vide = vue d'origine : pivot ou MDX du panneau). */
   chemins = signal<Record<string, Etape[]>>({});
@@ -273,7 +312,12 @@ export class Pilotage implements OnInit, OnDestroy {
   modes = signal<Record<string, 'graphique' | 'table'>>({});
   mode(p: Panneau): 'graphique' | 'table' { return this.modes()[p.id] ?? (p.type === 'table' ? 'table' : 'graphique'); }
   basculer(p: Panneau) { this.modes.update(m => ({ ...m, [p.id]: this.mode(p) === 'table' ? 'graphique' : 'table' })); }
-  typeGraphique(p: Panneau): 'bar' | 'line' | 'doughnut' { return p.type === 'table' ? 'bar' : p.type; }
+  /** Pareto : mesure (colonne) analysée, au choix parmi toutes les colonnes de la requête. */
+  colPareto = signal<Record<string, number>>({});
+  toutesColonnes(p: Panneau): string[] { return this.donnees()[p.id]?.colonnes ?? []; }
+  colActive(p: Panneau): number { const n = this.toutesColonnes(p).length; return Math.min(this.colPareto()[p.id] ?? p.colDef ?? 0, Math.max(0, n - 1)); }
+  choisirCol(p: Panneau, i: number) { this.colPareto.update(m => ({ ...m, [p.id]: i })); }
+  typeGraphique(p: Panneau): 'bar' | 'line' | 'doughnut' | 'pareto' { return p.type === 'table' ? 'bar' : p.type; }
 
   private charger() {
     const d = ONGLETS[this.onglet()];
@@ -326,10 +370,25 @@ export class Pilotage implements OnInit, OnDestroy {
     const mdx = this.mdxTexte(p), m = /FROM \[(\w+)\]/i.exec(mdx), cube = ['PharmaVentes', 'PharmaStocks', 'PharmaFonds', 'PharmaControles'].find(c => c.toUpperCase() === m?.[1]?.toUpperCase());
     if (!cube) return;
     try {
-      const res = await firstValueFrom(this.http.post<{ pivot: string }>('/pharma/api/pivot-mdx', { cube, titre: p.titre, mdx }));
+      const res = await firstValueFrom(this.http.post<{ pivot: string }>('/pharma/api/pivot-mdx', this.pivotStructure(p, mdx, cube) ?? { cube, titre: p.titre, mdx }));
       this.memoriser();
       this.router.navigate(['/view'], { queryParams: vq(`${GATEWAY}/csp/pharma/_DeepSee.UI.Analyzer.zen?PIVOT=${res.pivot}.pivot&$NAMESPACE=PHARMA`, 'Analyzer · ' + p.titre) });
     } catch (e) { this.erreurs.update(m2 => ({ ...m2, [p.id]: String((e as Error)?.message ?? e) })); }
+  }
+  /** Requête « SELECT {mesures} ON 0, [NON EMPTY] niveau.Members ON 1 FROM [cube] [WHERE (membres)] » convertie en pivot structuré (lignes, mesures, filtres) : l'Analyzer permet alors d'ajouter des mesures
+   *  ou de changer l'axe, ce que le mode MDX manuel interdit. Renvoie null si la requête est plus complexe (le pivot reste alors en mode manuel). */
+  private pivotStructure(p: Panneau, mdx: string, cube: string) {
+    const m = /^\s*SELECT\s+\{([^}]*)\}\s+ON\s+0\s*,\s*(?:NON\s+EMPTY\s+)?(\[[^\]]+\]\.\[[^\]]+\]\.\[[^\]]+\]\.Members)\s+ON\s+1\s+FROM\s+\[\w+\]\s*(?:WHERE\s*\(([^)]*)\))?\s*$/i.exec(mdx);
+    const g = this.donnees()[p.id]; if (!m || !g) return null;
+    const mesures = m[1].split(',').map(x => x.trim());
+    if (mesures.length !== g.colonnes.length || mesures.some(x => !/^\[Measures\]\.\[[^\]]+\]$/.test(x))) return null;
+    const filtres: { spec: string; key: string; text: string }[] = [];
+    for (const f of m[3] ? m[3].split(/,(?=\s*\[)/) : []) {
+      const k = /^\s*(\[[^\]]+\]\.\[[^\]]+\]\.\[[^\]]+\])\.&\[(.*)\]\s*$/.exec(f); if (!k) return null;
+      filtres.push({ spec: `${k[1]}.&[${k[2]}]`, key: `&[${k[2]}]`, text: k[2] });
+    }
+    const tri = p.type === 'bar' || p.type === 'pareto', c = p.type === 'pareto' ? this.colActive(p) : 0;
+    return { cube, titre: p.titre, mesure: mesures[c], mesures: mesures.map((x, i) => ({ spec: x, text: g.colonnes[i] })), lignes: { spec: m[2], ...(tri ? { ordre: 'BDESC' } : {}) }, filtres };
   }
   /** Panneaux dont la liste des API REST consommées est affichée. */
   apiOuvertes = signal<Set<string>>(new Set());
@@ -429,13 +488,13 @@ export class Pilotage implements OnInit, OnDestroy {
   /** Cube interrogé par une requête MDX de KPI (« FROM [Cube] »). */
   cubeDe(mdx: string) { return /FROM \[(\w+)\]/.exec(mdx)?.[1] ?? ''; }
   kpi(k: Kpi) { const v = this.donnees()[k.id]?.lignes[0]?.valeurs[k.col]; return v === undefined ? '…' : v.toLocaleString(LOCALE, { minimumFractionDigits: k.dec ?? 0, maximumFractionDigits: k.dec ?? 0 }) + (k.unite ?? ''); }
-  indices(p: Panneau) { const g = this.donnees()[p.id]; return (this.chemin(p).length ? undefined : p.cols) ?? g?.colonnes.map((_, i) => i) ?? []; }
+  indices(p: Panneau) { const g = this.donnees()[p.id]; if (p.type === 'pareto' && this.mode(p) === 'graphique') return [this.colActive(p)]; return (this.chemin(p).length ? undefined : p.cols) ?? g?.colonnes.map((_, i) => i) ?? []; }
   colonnes(p: Panneau) { const g = this.donnees()[p.id]; return this.indices(p).map(i => g?.colonnes[i] ?? ''); }
   /** Lignes du panneau ; les histogrammes sont triés par ordre décroissant de la première série affichée (sauf axe temporel). */
   lignes(p: Panneau) {
     const l = [...(this.donnees()[p.id]?.lignes ?? [])], c = this.indices(p)[0] ?? 0;
     if (p.recentPremier) return l.reverse();   // lignes chronologiques : les plus récentes en premier
-    return p.type === 'bar' && !p.chrono ? l.sort((a, b) => (b.valeurs[c] ?? 0) - (a.valeurs[c] ?? 0)) : l;
+    return (p.type === 'bar' || p.type === 'pareto') && !p.chrono ? l.sort((a, b) => (b.valeurs[c] ?? 0) - (a.valeurs[c] ?? 0)) : l;
   }
   libelles(p: Panneau) { return this.lignes(p).map(l => l.libelle); }
   series(p: Panneau) { const g = this.donnees()[p.id], l = this.lignes(p); return this.indices(p).map(i => ({ label: g?.colonnes[i] ?? '', data: l.map(x => x.valeurs[i] ?? 0) })); }
