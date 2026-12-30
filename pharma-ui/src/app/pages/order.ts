@@ -1,9 +1,9 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, OnDestroy, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { vq } from './view';
-import { Api, Dispo, GATEWAY, Pharmacie, ReponseCommande } from '../api';
-import { L, LOCALE, T } from '../i18n';
+import { Api, Dispo, EtatCommande, GATEWAY, Pharmacie, ReponseCommande, Tache } from '../api';
+import { L, LOCALE, T, actionLabel } from '../i18n';
 
 interface Ligne { produit: number; nom: string; quantite: number; prix: number; }
 const SEUIL_VALIDATION = 3000, SEUIL_BPL = 10000;
@@ -26,6 +26,8 @@ interface Recap { pharmacie: string; canal: string; circuit: string; remise: num
       <button class="sec" (click)="fonds('suspendu')">{{ L('Compte suspendu', 'Suspended account') }}</button>
       <button class="sec" (click)="fonds('plafond')">{{ L('Plafond par commande dépassé', 'Order ceiling exceeded') }}</button>
       <button class="sec" (click)="fonds('tresorerie')">{{ L('Trésorerie insuffisante', 'Insufficient treasury') }}</button>
+      <h3>{{ L('Voir les processus (BPL)', 'View the processes (BPL)') }}</h3>
+      @for (l of liensBpl; track l.label) { <a class="btn-lien" [routerLink]="['/view']" [queryParams]="vq(l.url, l.label)">{{ l.label }}</a> }
     </div>
     <div class="panel form">
       <label>{{ t.pharmacy }}<select [(ngModel)]="pharmacie" (ngModelChange)="search()">@for (p of pharmacies(); track p.id) { <option [ngValue]="p.id">{{ p.nom }} ({{ p.ville }}){{ libReste(p) }}</option> }</select></label>
@@ -55,6 +57,23 @@ interface Recap { pharmacie: string; canal: string; circuit: string; remise: num
     @if (rep(); as r) {
       <div class="panel res">
         <h3>{{ r.commande ? t.created201 + ' · ' + t.orderNo + r.commande : t.inValidation }}</h3>
+        @if (etatCmd(); as e) { <p class="etat-cmd" [class.ok]="e.etat === 'Placée'" [class.ko]="e.etat === 'Non placée' || e.etat === 'Rejetée' || e.etat === 'Refusée'">
+          <b>{{ L('État de la commande', 'Order status') }} : {{ libEtat(e) }}</b>@if (e.motif) { <span class="muted"> · {{ e.motif }}</span> }</p> }
+        @for (k of etatCmd()?.taches ?? []; track k.id) {
+          <div class="valid" [class.fait]="k.etat === 'Terminée'">
+            <p><span class="chip" [class.rose]="k.role !== 'Validation commandes'">{{ k.role }}</span> <b>{{ L('Validation', 'Approval') }} #{{ k.id }}</b> · <span class="muted">{{ L('demandée le', 'requested on') }} {{ loc(k.creee) }}</span></p>
+            <p class="muted">{{ k.resume }}</p>
+            @if (k.etat !== 'Terminée') {
+              @if (k.peutDecider) {
+                <textarea [(ngModel)]="msgValid" rows="2" [placeholder]="t.comment"></textarea>
+                <div class="acts">@for (a of k.actions; track a) { <button [class.ko]="a === 'Refuser'" [class.ok]="a === 'Valider'" [disabled]="busyValid()" (click)="decider(k, a)">{{ label(a) }}</button> }</div>
+              } @else { <p class="muted">⏳ {{ L('En attente de la décision du rôle', 'Awaiting a decision from role') }} « {{ k.role }} ». {{ L('Connectez-vous avec un valideur (liste de travail) pour décider.', 'Sign in as an approver (worklist) to decide.') }}</p> }
+            } @else {
+              <p><b>{{ label(k.decision) }}</b> {{ L('par', 'by') }} <b>{{ k.valideur }}</b> · {{ loc(k.termineeLe) }}</p>
+              @if (k.commentaire) { <p class="msg-valid">« {{ k.commentaire }} »</p> }
+            }
+          </div>
+        }
         @if (r.circuit) { <p>{{ t.process }} : <span class="chip">{{ r.circuit }}</span> {{ r.niveaux }} {{ t.levels }} · {{ t.amount }} : {{ r.montantEstime }} €</p> }
         @for (m of r.motifs ?? []; track m) { <span class="chip rose">{{ m }}</span> }
         @if (recap(); as c) {
@@ -72,13 +91,16 @@ interface Recap { pharmacie: string; canal: string; circuit: string; remise: num
       </div>
     }
     @if (err()) { <p class="error">{{ err() }}@if (trace()) { · <a [routerLink]="['/view']" [queryParams]="vq(gw + trace(), 'Visual Trace')">🔍 {{ t.openTrace }}</a> }</p> }`,
-  styles: `.recap { border-collapse: collapse; margin: .4rem 0 .8rem; font-size: .9rem; } .recap th, .recap td { padding: .25rem .8rem; border-bottom: 1px solid #eef2f8; text-align: left; } .recap .n { text-align: right; font-variant-numeric: tabular-nums; } .total { font-size: 1.1rem; margin: .6rem 0 .2rem; } .seuil { color: #0d6b4a; margin: 0 0 .4rem; } .seuil.over { color: #a1212f; font-weight: 600; } .panel { margin-bottom: 1rem; } .panel button { margin-right: .5rem; } .form { display: flex; gap: 1rem; flex-wrap: wrap; }
+  styles: `.btn-lien { display: inline-block; margin: .2rem .6rem .2rem 0; font-weight: 600; } .valid { border-left: 4px solid #373A8B; padding: .3rem .8rem; margin: .5rem 0; background: #f6f8fc; border-radius: 8px; } .valid.fait { border-left-color: #6FB0AC; } .msg-valid { background: #eef2f8; border-radius: 8px; padding: .4rem .7rem; font-style: italic; }
+    .etat-cmd { padding: .4rem .7rem; border-radius: 8px; background: #eef2f8; } .etat-cmd.ok { background: #e3f2ef; } .etat-cmd.ko { background: #fbe3e7; }
+    .recap { border-collapse: collapse; margin: .4rem 0 .8rem; font-size: .9rem; } .recap th, .recap td { padding: .25rem .8rem; border-bottom: 1px solid #eef2f8; text-align: left; } .recap .n { text-align: right; font-variant-numeric: tabular-nums; } .total { font-size: 1.1rem; margin: .6rem 0 .2rem; } .seuil { color: #0d6b4a; margin: 0 0 .4rem; } .seuil.over { color: #a1212f; font-weight: 600; } .panel { margin-bottom: 1rem; } .panel button { margin-right: .5rem; } .form { display: flex; gap: 1rem; flex-wrap: wrap; }
     label { display: grid; gap: .2rem; font-size: .85rem; } .hit { padding: .3rem 0; } .hit.rup { opacity: .5; } .etat { display: inline-block; min-width: 6rem; text-align: center; font-size: .75rem; border-radius: 999px; padding: .05rem .5rem; margin-right: .4rem; background: #d8f3e8; color: #0d6b4a; } .etat.tendu { background: #fdecc8; color: #8a5a00; } .etat.rupt { background: #fadadd; color: #a1212f; } .nb { margin: .3rem 0 0; } .hits { max-height: 11rem; overflow-y: auto; border: 1px solid #d8dee9; border-radius: 8px; padding: .2rem .7rem; margin: .3rem 0 .8rem; background: #fff; }`,
 })
-export class Order {
+export class Order implements OnDestroy {
   private readonly api = inject(Api);
-  protected readonly t = T; protected readonly L = L; protected readonly gw = GATEWAY; protected readonly vq = vq;
+  protected readonly t = T; protected readonly L = L; protected readonly label = actionLabel; protected readonly gw = GATEWAY; protected readonly vq = vq;
   pharmacies = signal<Pharmacie[]>([]); found = signal<Dispo[]>([]); basket = signal<Ligne[]>([]);
+  etatCmd = signal<EtatCommande | null>(null); private minuteur: ReturnType<typeof setInterval> | null = null;
   rep = signal<ReponseCommande | null>(null); recap = signal<Recap | null>(null); err = signal(''); trace = signal(''); busy = signal(false);
   pharmacie = 1; canal = 'Portail'; circuit = ''; q = '';
 
@@ -88,6 +110,7 @@ export class Order {
 
   constructor() {
     try { const d = JSON.parse(sessionStorage.getItem(Order.CLE) ?? 'null'); if (d) { this.rep.set(d.rep ?? null); this.err.set(d.err ?? ''); this.trace.set(d.trace ?? ''); this.recap.set(d.recap ?? null); } } catch { /* ignoré */ }
+    this.suivre(this.rep()?.session);
     this.api.pharmacies().subscribe(p => { this.pharmacies.set(p); if (p.length) this.pharmacie = p.reduce((m, x) => (x.resteBudget ?? -1) > (m.resteBudget ?? -1) ? x : m, p[0]).id; this.search(); }); }
   readonly seuil = SEUIL_VALIDATION; readonly seuilBpl = SEUIL_BPL;
   libReste(p: Pharmacie) { return p.resteBudget == null ? '' : ` · ${L('reste', 'left')} ${Math.round(p.resteBudget).toLocaleString(LOCALE)} €`; }
@@ -117,16 +140,53 @@ export class Order {
     this.pharmacie = client.id; this.circuit = '';
     this.quick(produit as string, qte as number);
   }
+  /** Éditeur graphique des BPL (lecture) : contrôle de fonds (3 applications financières) et validation à deux niveaux ; Analyzer des ventes par minute pour retrouver la commande passée. */
+  protected readonly liensBpl = [
+    { label: L('BPL · contrôle de fonds', 'BPL · funds check'), url: `${GATEWAY}/csp/pharma/EnsPortal.BPLEditor.zen?BP=Pharma.BPL.ControleFonds.bpl&$NAMESPACE=PHARMA` },
+    { label: L('BPL · validation à 2 niveaux', 'BPL · two-level approval'), url: `${GATEWAY}/csp/pharma/EnsPortal.BPLEditor.zen?BP=Pharma.BPL.ValidationDeuxNiveaux.bpl&$NAMESPACE=PHARMA` },
+    { label: L('Analyzer · ventes par minute', 'Analyzer · sales per minute'), url: `${GATEWAY}/csp/pharma/_DeepSee.UI.Analyzer.zen?PIVOT=Pharma/Pivots/V_Commandes_Minute.pivot&$NAMESPACE=PHARMA` },
+  ];
+  msgValid = ''; busyValid = signal(false);
+  /** Horodatages workflow en UTC, affichés en heure locale (comme la liste de travail et les traces). */
+  loc(ts: string) {
+    if (!ts) return '';
+    const d = new Date(ts.replace(' ', 'T').replace(/\.(\d+)$/, (_, f) => '.' + f.padEnd(3, '0').slice(0, 3)) + 'Z');
+    if (isNaN(d.getTime())) return ts;
+    const p = (n: number, w = 2) => String(n).padStart(w, '0');
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+  }
+  /** Décision prise depuis l'écran de commande (même API que la liste de travail) ; l'état est ensuite relu aussitôt. */
+  decider(k: Tache, action: string) {
+    this.busyValid.set(true);
+    this.api.decider(k.id, action, this.msgValid).subscribe({
+      next: () => { this.busyValid.set(false); this.msgValid = ''; this.suivre(this.rep()?.session); },
+      error: e => { this.busyValid.set(false); this.err.set(`${this.t.error} ${e.status} ${e.error?.erreur ?? ''}`); },
+    });
+  }
+  libEtat(e: EtatCommande) {
+    return e.etat === 'Placée' ? L(`Placée · n° ${e.commande} · ${e.statut}`, `Placed · #${e.commande} · ${e.statut}`)
+      : e.etat === 'Non placée' ? L('Non placée', 'Not placed') : e.etat === 'Rejetée' ? L('Rejetée par le contrôle de fonds', 'Rejected by the funds check')
+      : e.etat === 'Refusée' ? L('Refusée à la validation', 'Refused at validation') : e.etat === 'En attente de validation' ? L('En attente de validation', 'Awaiting approval') : L('En cours de traitement…', 'Processing…');
+  }
+  /** Interroge l'état de la commande (par sa session) toutes les 3 s : une commande en validation n'est placée, ou non, qu'après la décision. S'arrête quand l'état est définitif (ou livrée). */
+  private suivre(session?: string) {
+    this.arreter(); this.etatCmd.set(null);
+    if (!session) return;
+    const tour = () => this.api.etatCommande(session).subscribe({ next: e => { this.etatCmd.set(e); if (['Non placée', 'Rejetée', 'Refusée'].includes(e.etat) || e.statut === 'Livrée') this.arreter(); }, error: () => {} });
+    tour(); this.minuteur = setInterval(tour, 3000);
+  }
+  private arreter() { if (this.minuteur) { clearInterval(this.minuteur); this.minuteur = null; } }
+  ngOnDestroy() { this.arreter(); }
   send() {
-    this.busy.set(true); this.err.set(''); this.trace.set(''); this.rep.set(null);
+    this.busy.set(true); this.err.set(''); this.trace.set(''); this.rep.set(null); this.arreter(); this.etatCmd.set(null);
     const ph = this.pharmacies().find(p => p.id === this.pharmacie);
     this.recap.set({ pharmacie: ph ? `${ph.nom} (${ph.ville})` : String(this.pharmacie), canal: this.canal, circuit: this.circuit, remise: this.remise(), total: this.total(),
       lignes: this.basket().map(l => ({ nom: l.nom, quantite: l.quantite, prixNet: this.net(l.prix), total: this.net(l.prix) * (l.quantite || 0) })) });
     const body: any = { pharmacie: this.pharmacie, canal: this.canal, lignes: this.basket().map(l => ({ produit: l.produit, quantite: l.quantite })) };
     if (this.circuit) body.circuit = this.circuit;
     this.api.commander(body).subscribe({
-      next: r => { this.busy.set(false); this.rep.set(r.body); this.basket.set([]); this.garder(); },
-      error: e => { this.busy.set(false); this.err.set(`${this.t.error} ${e.status} ${e.error?.erreur ?? ''}`); this.trace.set(e.error?.traceUrl ?? ''); this.rep.set(null); this.garder(); },
+      next: r => { this.busy.set(false); this.rep.set(r.body); this.basket.set([]); this.garder(); this.suivre(r.body?.session); },
+      error: e => { this.busy.set(false); this.err.set(`${this.t.error} ${e.status} ${e.error?.erreur ?? ''}`); this.trace.set(e.error?.traceUrl ?? ''); this.rep.set(null); this.etatCmd.set(null); this.arreter(); this.garder(); },
     });
   }
 }

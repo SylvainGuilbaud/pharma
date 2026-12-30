@@ -38,6 +38,14 @@ ClassMethod Delete(pCube As %String, pId As %String)
 	}
 }
 
+/// Nombre de lignes d'une commande. La mesure « Commandes » du cube PharmaVentes (une ligne de commande = un fait) vaut 1/NbLignes pour chaque ligne :
+/// la somme des lignes d'une commande fait 1, donc la somme sur une période compte les commandes (un fait ne connaît pas son propre ID dans une expression source).
+ClassMethod NbLignes(pCommande As %String) As %Integer
+{
+	&sql(SELECT COUNT(*) INTO :tN FROM Pharma.LigneCommande WHERE Commande = :pCommande)
+	Quit $SELECT(SQLCODE'=0:1,tN<1:1,1:tN)
+}
+
 /// Recalcule les faits de toutes les lignes d'une commande (changement de statut).
 ClassMethod ProcessLignes(pCommande As %String)
 {

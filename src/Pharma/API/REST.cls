@@ -27,6 +27,7 @@ XData UrlMap [ XMLNamespace = "http://www.intersystems.com/urlmap" ]
   <Route Url="/dernieres-commandes" Method="GET" Call="DernieresCommandes"/>
   <Route Url="/explorer" Method="GET" Call="Explorer"/>
   <Route Url="/explorer-listing" Method="GET" Call="ExplorerListing"/>
+  <Route Url="/commandes/session/:session" Method="GET" Call="EtatSession"/>
   <Route Url="/commandes/:id" Method="GET" Call="Commande"/>
   <Route Url="/commandes" Method="POST" Call="PasserCommande"/>
   <Route Url="/validations" Method="GET" Call="Validations"/>
@@ -266,6 +267,44 @@ ClassMethod Commandes(pId As %Integer) As %Status
 	If tCours Set tSQL=tSQL_" AND c.Statut <> 'Livrée'"
 	If tStatut'="" Set tSQL=tSQL_" AND c.Statut = '"_$REPLACE(tStatut,"'","''")_"'"
 	Quit ..Reponse(..Lignes(tSQL_" ORDER BY c.ID DESC",pId))
+}
+
+/// GET /commandes/session/:session : état d'une commande suivie par sa session (Visual Trace) : Placée (avec son statut logistique), En attente de validation,
+/// Refusée, Non placée (aucun produit disponible dans l'agence) ou En cours. Une commande envoyée en validation n'est créée qu'après la décision :
+/// cette route permet à l'écran « Nouvelle commande » d'afficher ce qu'il est advenu de la commande.
+ClassMethod EtatSession(pSession As %Integer) As %Status
+{
+	Set pSession=+pSession
+	Set tObj={"session":(pSession),"etat":"En cours"}
+	// tâches de validation de la commande (la demande, la décision, son message, son horodatage et son auteur) ; peutDecider : l'utilisateur courant peut la traiter
+	Set tObj.taches=[]
+	Set tTR=##class(%SQL.Statement).%ExecDirect(,"SELECT "_..#COLONNES_" FROM EnsLib_Workflow.TaskResponse t WHERE t.TaskStatus_SessionId = ? AND t.""%RoleName"" IN ("_..#ROLES_") ORDER BY t.ID",pSession)
+	While tTR.%Next() {
+		Set tT=..TacheJSON(tTR)
+		Set tT.peutDecider=''((tT.etat'="Terminée")&&..EstMembre(tT.role,$USERNAME)&&((tT.assigneeA="")||(tT.assigneeA=$USERNAME)))
+		Do tObj.taches.%Push(tT)
+	}
+	Set tRS=##class(%SQL.Statement).%ExecDirect(,"SELECT ID, Statut FROM Pharma.Commande WHERE Session = ?",pSession)
+	If tRS.%Next() {
+		Set tObj.etat="Placée",tObj.commande=tRS.%Get("ID"),tObj.statut=tRS.%Get("Statut")
+		Quit ..Reponse(tObj)
+	}
+	Set tRS=##class(%SQL.Statement).%ExecDirect(,"SELECT TOP 1 MotifLibelle FROM Pharma_Fin.Controle WHERE Session = ? AND Decision = 'Rejetée'",pSession)
+	If tRS.%Next() {
+		Set tObj.etat="Rejetée",tObj.motif=tRS.%Get("MotifLibelle")
+		Quit ..Reponse(tObj)
+	}
+	Set tRS=##class(%SQL.Statement).%ExecDirect(,"SELECT TOP 1 Text FROM Ens_Util.Log WHERE SessionId = ? AND Type = 3 AND Text [ 'aucun produit disponible'",pSession)
+	If tRS.%Next() {
+		Set tObj.etat="Non placée",tObj.motif="Aucun produit disponible dans l'agence qui livre la pharmacie"
+		Quit ..Reponse(tObj)
+	}
+	Set tRS=##class(%SQL.Statement).%ExecDirect(,"SELECT TOP 1 TaskStatus_IsComplete AS Terminee, ""%Action"" AS Decision FROM EnsLib_Workflow.TaskResponse WHERE TaskStatus_SessionId = ? ORDER BY ID DESC",pSession)
+	If tRS.%Next() {
+		If 'tRS.%Get("Terminee") { Set tObj.etat="En attente de validation" }
+		ElseIf tRS.%Get("Decision")'="Valider" { Set tObj.etat="Refusée",tObj.motif="Validation refusée" }
+	}
+	Quit ..Reponse(tObj)
 }
 
 ClassMethod Commande(pId As %Integer) As %Status
@@ -543,6 +582,13 @@ ClassMethod Validation(pId As %Integer) As %Status
 	Quit ..Reponse(..TacheJSON(tRS))
 }
 
+/// Message saisi par le valideur en décidant (valeur « commentaire » du formulaire de la tâche) ; vide s'il n'y en a pas.
+ClassMethod Commentaire(pId As %Integer) As %String [ Private ]
+{
+	Set tTask=##class(EnsLib.Workflow.TaskResponse).%OpenId(pId)
+	Quit $SELECT($ISOBJECT(tTask):tTask.%FormValues.GetAt("commentaire"),1:"")
+}
+
 ClassMethod TacheJSON(pRS As %SQL.StatementResult) As %DynamicObject [ Private ]
 {
 	Set tEtat=$SELECT(pRS.%Get("Terminee"):"Terminée",pRS.%Get("Assignee")'="":"Assignée",1:"Non assignée")
@@ -552,6 +598,7 @@ ClassMethod TacheJSON(pRS As %SQL.StatementResult) As %DynamicObject [ Private ]
 		If $PIECE(pRS.%Get("Actions"),",",i)'="" Do tObj.actions.%Push($PIECE(pRS.%Get("Actions"),",",i))
 	}
 	Try { Set tObj.commande={}.%FromJSON(pRS.%Get("Detail")) } Catch { Set tObj.commande={"texte":(pRS.%Get("Detail"))} }
+	Set tObj.commentaire=..Commentaire(pRS.%Get("ID"))
 	Set tSession=pRS.%Get("Session")
 	If tSession'="" Set tObj.session=tSession,tObj.traceUrl="/csp/pharma/EnsPortal.VisualTrace.zen?SESSIONID="_tSession
 	Quit tObj

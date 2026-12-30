@@ -1,11 +1,11 @@
-import { Component, OnDestroy, OnInit, inject, input, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, effect, inject, input, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { vq } from './view';
 import { Api, GATEWAY, Tache } from '../api';
 import { AuthService } from '../auth';
-import { T, actionLabel } from '../i18n';
+import { L, T, actionLabel } from '../i18n';
 
 @Component({
   selector: 'app-worklist',
@@ -38,6 +38,13 @@ import { T, actionLabel } from '../i18n';
           <table><tr><th>{{ t.product }}</th><th>{{ t.qty }}</th></tr>
             @for (l of k.commande?.lignes ?? []; track $index) { <tr><td>{{ l.nom }}</td><td>{{ l.quantite }}</td></tr> }
           </table>
+          @if (precedentes().length) {
+            <h3>{{ L('Validations précédentes', 'Previous approvals') }}</h3>
+            @for (v of precedentes(); track v.id) {
+              <div class="prec"><p><span class="chip" [class.rose]="v.role !== 'Validation commandes'">{{ v.role }}</span> <b>{{ label(v.decision) }}</b> {{ L('par', 'by') }} <b>{{ v.valideur }}</b> · <span class="muted">{{ loc(v.termineeLe) }}</span></p>
+                @if (v.commentaire) { <p class="msg-valid">« {{ v.commentaire }} »</p> } @else { <p class="muted">{{ L('Sans commentaire', 'No comment') }}</p> }</div>
+            }
+          }
           @if (k.etat !== 'Terminée') {
             <textarea [(ngModel)]="commentaire" rows="2" [placeholder]="t.comment"></textarea>
             <div class="acts">
@@ -47,6 +54,7 @@ import { T, actionLabel } from '../i18n';
             </div>
           } @else {
             <p>{{ t.validator }} : <b>{{ k.valideur }}</b> · {{ t.decision }} : <b>{{ label(k.decision) }}</b> · {{ loc(k.termineeLe) }}</p>
+            @if (k.commentaire) { <p class="msg-valid">« {{ k.commentaire }} » <span class="muted">— {{ k.valideur }}, {{ loc(k.termineeLe) }}</span></p> }
           }
           @if (msg()) { <p class="ok-msg">{{ msg() }} @if (trace()) { · <a [routerLink]="['/view']" [queryParams]="vq(trace(), 'Visual Trace')">{{ t.seeTrace }}</a> }</p> }
           @if (k.traceUrl) { <p><a [routerLink]="['/view']" [queryParams]="vq(gw + k.traceUrl, 'Visual Trace')">🔍 {{ t.openTrace }}</a></p> }
@@ -55,6 +63,8 @@ import { T, actionLabel } from '../i18n';
     </div>
     @if (err()) { <p class="error">{{ err() }}</p> }`,
   styles: `
+    .prec { border-left: 4px solid #6FB0AC; padding: .1rem .8rem; margin: .4rem 0; background: #f6f8fc; border-radius: 8px; }
+    .msg-valid { background: #eef2f8; border-radius: 8px; padding: .4rem .7rem; font-style: italic; }
     .tabs { display: flex; gap: .5rem; align-items: center; margin-bottom: 1rem; }
     .split { display: grid; grid-template-columns: minmax(18rem, 1fr) 2fr; gap: 1rem; align-items: start; }
     .row { padding: .6rem; border-radius: 8px; cursor: pointer; } .row:hover { background: #f2f5fa; } .row.sel { background: #e5edff; }
@@ -75,7 +85,16 @@ export class Worklist implements OnInit, OnDestroy {
   protected readonly auth = inject(AuthService);
   protected readonly t = T;
   protected readonly gw = GATEWAY; protected readonly vq = vq;
-  protected readonly label = actionLabel;
+  protected readonly label = actionLabel; protected readonly L = L;
+  /** Validations déjà effectuées sur la même commande (même session), pour information : niveau 1 avant le niveau 2 par exemple. */
+  precedentes = signal<Tache[]>([]);
+  constructor() {
+    effect(() => {
+      const k = this.sel();
+      if (!k?.session) { this.precedentes.set([]); return; }
+      this.api.etatCommande(k.session).subscribe({ next: e => this.precedentes.set((e.taches ?? []).filter(v => v.id !== k.id && v.etat === 'Terminée')), error: () => this.precedentes.set([]) });
+    });
+  }
   embedded = input(false);
   etat = signal<'actives' | 'terminees'>('actives');
   taches = signal<Tache[]>([]);

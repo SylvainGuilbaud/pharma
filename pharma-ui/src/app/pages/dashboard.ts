@@ -220,8 +220,8 @@ interface Filtre extends FiltreMdx { libelle: string; }
         <p class="muted">{{ L('Les', 'The') }} {{ l.lignes.length }} {{ L('lignes les plus récentes', 'most recent rows') }}@if (l.total !== '') { {{ L('sur', 'of') }} {{ fmt(+l.total, 0) }} }
           {{ filtresCube().length ? L('pour la sélection :', 'for the selection:') : L('(aucune sélection)', '(no selection)') }}
           @for (f of filtresCube(); track f.dim + f.niveau) { <span class="fchip mini">{{ f.libelle }}</span> }</p>
-        <div class="scroll"><table><thead><tr>@for (c of l.colonnes; track c) { <th>{{ c }}</th> }</tr></thead>
-          <tbody>@for (r of l.lignes; track $index) { <tr>@for (v of r; track $index) { <td>@if ($index === sessionCol(l) && +v > 0) { <a [routerLink]="['/view']" [queryParams]="vq(traceUrl(v), 'Visual Trace')" [title]="L('Ouvrir dans Visual Trace', 'Open in Visual Trace')">🔍 {{ v }}</a> } @else { {{ v }} }</td> }</tr> }</tbody></table></div>
+        <div class="scroll"><table><thead><tr>@for (j of colonnesAff(l); track j) { <th>{{ l.colonnes[j] }}</th> }</tr></thead>
+          <tbody>@for (r of l.lignes; track $index) { <tr>@for (j of colonnesAff(l); track j) { <td>@if (sessionLien(l, r, j); as s) { <a [routerLink]="['/view']" [queryParams]="vq(traceUrl(s), 'Visual Trace')" [title]="L('Ouvrir dans Visual Trace', 'Open in Visual Trace')">🔍 {{ r[j] }}</a> } @else { {{ r[j] }} }</td> }</tr> }</tbody></table></div>
       }
     </div>
     <p class="muted foot">{{ L('Source : cubes DeepSee PharmaVentes et PharmaStocks (requêtes MDX et listings), tables opérationnelles · actualisation toutes les 5 s', 'Source: DeepSee cubes PharmaVentes and PharmaStocks (MDX and listings), operational tables · refreshes every 5 s') }}</p>`,
@@ -361,6 +361,15 @@ export class Dashboard implements OnInit, OnDestroy {
   /** Visual Trace de la session d'une ligne du listing (colonne « Session trace » : listing du cube des ventes). */
   protected readonly vq = vq;
   traceUrl(session: string | number) { return `${GATEWAY}/csp/pharma/EnsPortal.VisualTrace.zen?SESSIONID=${session}&$NAMESPACE=PHARMA`; }
+  /** Colonne d'identifiant (« N° commande », « N° mouvement », « N° contrôle »). Si le listing a aussi une colonne « Session trace », les deux sont fusionnées : la loupe et le lien de la trace sont portés par le numéro. */
+  idCol(l: ListingSource) { return l.colonnes.findIndex(c => /^n°/i.test(c)); }
+  private fusion(l: ListingSource) { return this.idCol(l) >= 0 && this.sessionCol(l) >= 0; }
+  colonnesAff(l: ListingSource): number[] { return l.colonnes.map((_, j) => j).filter(j => !(this.fusion(l) && j === this.sessionCol(l))); }
+  /** Session à ouvrir pour la cellule (colonne j) de la ligne r, ou null si la cellule n'est pas un lien vers une trace. */
+  sessionLien(l: ListingSource, r: (string | number)[], j: number): string | number | null {
+    const s = this.sessionCol(l), cible = this.fusion(l) ? this.idCol(l) : s;
+    return j === cible && s >= 0 && +r[s] > 0 ? r[s] : null;
+  }
   sessionCol(l: ListingSource) { return l.colonnes.findIndex(c => /^session/i.test(c)); }
   setCube(c: Cube) { this.cubeListing.set(c); this.load(); }
   fmt(v: number, d: number) { return v.toLocaleString(LOCALE, { minimumFractionDigits: d, maximumFractionDigits: d }); }

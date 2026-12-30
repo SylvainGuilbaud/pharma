@@ -13,6 +13,8 @@ export interface DetailCommande { pharmacie: number; pharmacieNom: string; canal
 export interface Tache {
   id: number; resume: string; role: string; etat: 'Non assignée' | 'Assignée' | 'Terminée'; valideur: string; assigneeA: string; decision: string;
   priorite: number; creee: string; termineeLe: string; actions: string[]; commande: DetailCommande; session?: number; traceUrl?: string;
+  /** Message saisi par le valideur en décidant ; peutDecider : l'utilisateur courant peut traiter la tâche (renseigné par GET /commandes/session/:session). */
+  commentaire?: string; peutDecider?: boolean;
 }
 export interface Produit { id: number; cip13: string; nom: string; dci: string; laboratoire: string; prixFabricant: number; froid: number; }
 export interface Dispo { produit: number; cip13: string; nom: string; dci: string; forme: string; laboratoire: string; prix: number; froid: number; stock: number; etat: 'Disponible' | 'Tendu' | 'Rupture'; }
@@ -20,6 +22,8 @@ export interface Pharmacie { id: number; nom: string; ville: string; region: str
 export interface Supervision {
   production: string; etat: string; charge: number; commandes: number; statutsAvances: number; receptions: number; parStatut: { statut: string; n: number }[];
 }
+/** État d'une commande suivie par sa session (GET /commandes/session/:session). */
+export interface EtatCommande { session: number; etat: 'Placée' | 'Non placée' | 'Rejetée' | 'Refusée' | 'En attente de validation' | 'En cours'; commande?: number; statut?: string; motif?: string; taches?: Tache[]; }
 export interface ReponseCommande {
   commande?: number; lignes?: number; statut?: string; circuit?: string; niveaux?: number; montantEstime?: number; motifs?: string[]; session?: string; traceUrl?: string; erreur?: string; motif?: string; application?: string; resteBudget?: number;
 }
@@ -46,6 +50,7 @@ export class Api {
     return this.http.post<ReponseCommande>(`${BASE}/commandes`, body, { observe: 'response' });
   }
   supervision() { return this.http.get<Supervision>(`${BASE}/supervision`); }
+  etatCommande(session: string | number) { return this.http.get<EtatCommande>(`${BASE}/commandes/session/${session}`); }
   commande(id: number) { return this.http.get<{ id: number; dateHeure: string; agence: string }>(`${BASE}/commandes/${id}`); }
   analytics(requete: string) { return this.http.get<Analytique>(`${BASE}/analytics/${requete}`); }
   simulation() { return this.http.get<Simulation>(`${BASE}/simulation`); }

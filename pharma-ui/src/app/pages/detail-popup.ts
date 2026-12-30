@@ -33,7 +33,7 @@ const METIER: Record<string, string[]> = {
               <tbody>
                 @for (r of lignes(); track $index) {
                   <tr>@for (j of ordre(); track j) {
-                    <td [class.n]="isNum(r[j])" [class.metier]="metier().has(donnees()!.colonnes[j])">@if (session(j) && +r[j] > 0) { <a [routerLink]="['/view']" [queryParams]="vq(trace(r[j]), 'Visual Trace')" (click)="lien.emit({ page: page(), taille: taille() })">🔍 {{ r[j] }}</a> } @else if (session(j)) { <a class="hist" [routerLink]="['/view']" [queryParams]="vq(messages(), 'Visual Trace')" (click)="lien.emit({ page: page(), taille: taille() })" [title]="L('Historique généré (sans trace propre) : ouvre le visualiseur de messages', 'Generated history (no own trace): opens the message viewer')">🔍 {{ L('Messages', 'Messages') }}</a> } @else { {{ isNum(r[j]) ? nb(+r[j]) : r[j] }} }</td> }</tr>
+                    <td [class.n]="isNum(r[j])" [class.metier]="metier().has(donnees()!.colonnes[j])">@if (fusion() && j === idCol()) { @if (+r[sessCol()] > 0) { <a [routerLink]="['/view']" [queryParams]="vq(trace(r[sessCol()]), 'Visual Trace')" (click)="lien.emit({ page: page(), taille: taille() })">🔍 {{ r[j] }}</a> } @else { <a class="hist" [routerLink]="['/view']" [queryParams]="vq(messages(), 'Visual Trace')" (click)="lien.emit({ page: page(), taille: taille() })" [title]="L('Historique généré (sans trace propre) : ouvre le visualiseur de messages', 'Generated history (no own trace): opens the message viewer')">🔍 {{ r[j] }}</a> } } @else if (session(j) && +r[j] > 0) { <a [routerLink]="['/view']" [queryParams]="vq(trace(r[j]), 'Visual Trace')" (click)="lien.emit({ page: page(), taille: taille() })">🔍 {{ r[j] }}</a> } @else if (session(j)) { <a class="hist" [routerLink]="['/view']" [queryParams]="vq(messages(), 'Visual Trace')" (click)="lien.emit({ page: page(), taille: taille() })" [title]="L('Historique généré (sans trace propre) : ouvre le visualiseur de messages', 'Generated history (no own trace): opens the message viewer')">🔍 {{ L('Messages', 'Messages') }}</a> } @else { {{ isNum(r[j]) ? nb(+r[j]) : r[j] }} }</td> }</tr>
                 } @empty { <tr><td class="muted">{{ L('Aucune ligne', 'No rows') }}</td></tr> }
               </tbody>
               @if (totaux(); as t) {
@@ -86,9 +86,14 @@ export class DetailPopup implements OnInit {
   /** Ordre d'affichage des colonnes : métier du cube d'abord, le reste ensuite dans l'ordre du listing. */
   ordre = computed(() => {
     const cols = this.donnees()?.colonnes ?? [], pri = METIER[this.source()] ?? [];
-    const tete = pri.map(c => cols.indexOf(c)).filter(i => i >= 0);
-    return [...tete, ...cols.map((_, i) => i).filter(i => !tete.includes(i))];
+    const f = this.fusion(), id = this.idCol(), se = this.sessCol();
+    // numéro et session fusionnés : le numéro (loupe + lien vers la trace) prend la place de « Session trace »
+    const tete = [...(f ? [id] : []), ...pri.map(c => cols.indexOf(c)).filter(i => i >= 0 && !(f && i === se))];
+    return [...tete, ...cols.map((_, i) => i).filter(i => !tete.includes(i) && !(f && i === se))];
   });
+  idCol = computed(() => (this.donnees()?.colonnes ?? []).findIndex(c => /^n°/i.test(c)));
+  sessCol = computed(() => (this.donnees()?.colonnes ?? []).findIndex(c => /^session/i.test(c)));
+  fusion = computed(() => this.idCol() >= 0 && this.sessCol() >= 0);
   metier = computed(() => new Set(METIER[this.source()] ?? []));
   ngOnInit() { this.taille.set(this.tailleInitiale()); this.page.set(this.pageInitiale()); }
   total = computed(() => this.donnees()?.lignes.length ?? 0);
