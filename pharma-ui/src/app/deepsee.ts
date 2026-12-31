@@ -21,8 +21,12 @@ interface Brut {
 }
 
 const NS = 'PHARMA';
+/** Cubes de Supply Chain Orchestrator (namespace SC) : l'espace de noms de l'API REST se déduit du cube interrogé. */
+const CUBES_SC = ['SalesOrderCube', 'SalesOrderLineCube', 'SalesShipmentCube', 'SupplyShipmentCube', 'ProductInventoryCube', 'ConsolidatedInventoryCube', 'PredictedInventoryCube', 'IssueCube'];
+const nsDe = (cube: string) => CUBES_SC.includes(cube) ? 'SC' : NS;
+const nsMdx = (mdx: string) => nsDe(/FROM \[(\w+)\]/.exec(mdx)?.[1] ?? '');
 /** Mesure quelconque du cube, nécessaire à la syntaxe DRILLTHROUGH. */
-const MESURE_DETAIL: Record<string, string> = { PharmaStocks: 'Entrees', PharmaFonds: 'Budget', PharmaControles: 'Controles' };
+const MESURE_DETAIL: Record<string, string> = { PharmaStocks: 'Entrees', PharmaFonds: 'Budget', PharmaControles: 'Controles', ...Object.fromEntries(CUBES_SC.map(c => [c, '%COUNT'])) };
 
 /** Client de l'API REST DeepSee d'IRIS (%DeepSee.REST.v3) : /api/deepsee/v3/PHARMA/Data/{PivotExecute|MDXExecute}.
  *  Même origine que le portail : le nginx relaie vers IRIS avec le compte connecté (cookie pharma_auth). */
@@ -39,7 +43,7 @@ export class DeepSee {
   /** Exécute une requête MDX sur un cube (PharmaVentes, PharmaStocks). */
   /** Dimensions du cube : tous les niveaux de ses hiérarchies, dans l'ordre de définition (API Info/Filters). */
   niveaux(cube: string): Observable<Niveau[]> {
-    return this.http.get<{ Result: { Filters: { caption: string; value: string }[] } }>(`/api/deepsee/v3/${NS}/Info/Filters/${cube}`).pipe(map(r =>
+    return this.http.get<{ Result: { Filters: { caption: string; value: string }[] } }>(`/api/deepsee/v3/${nsDe(cube)}/Info/Filters/${cube}`).pipe(map(r =>
       r.Result.Filters.flatMap(f => { const m = /^\[([^\]]+)\]\.\[([^\]]+)\]\.\[([^\]]+)\]$/.exec(f.value); return m ? [{ caption: L(f.caption, f.caption), dim: m[1], hier: m[2], niveau: m[3] }] : []; })));
   }
 
@@ -68,7 +72,7 @@ export class DeepSee {
 
   private detailBrut(cube: string, filtres: Membre[], max: number, extra = ''): Observable<Detail> {
     return this.http.post<{ Info: { Error?: string | { ErrorMessage: string } }; Result?: { children?: Record<string, string | number>[] } }>(
-      `${this.base}/MDXDrillthrough`, { MDX: `DRILLTHROUGH MAXROWS ${max} SELECT {[Measures].[${MESURE_DETAIL[cube] ?? 'CA'}]} ON 0 FROM [${cube}]${DeepSee.contexte(filtres)}${extra}` }).pipe(map(r => {
+      `/api/deepsee/v3/${nsDe(cube)}/Data/MDXDrillthrough`, { MDX: `DRILLTHROUGH MAXROWS ${max} SELECT {[Measures].[${MESURE_DETAIL[cube] ?? 'CA'}]} ON 0 FROM [${cube}]${DeepSee.contexte(filtres)}${extra}` }).pipe(map(r => {
       const err = r.Info?.Error; if (err) throw new Error(typeof err === 'string' ? err : err.ErrorMessage);
       const rows = r.Result?.children ?? [], colonnes = rows.length ? Object.keys(rows[0]) : [];
       return { colonnes, lignes: rows.map(o => colonnes.map(c => o[c])) };
@@ -76,7 +80,7 @@ export class DeepSee {
   }
 
   mdx(requete: string): Observable<Grille> {
-    return this.http.post<Brut>(`${this.base}/MDXExecute`, { MDX: requete }).pipe(map(aplatir));
+    return this.http.post<Brut>(`/api/deepsee/v3/${nsMdx(requete)}/Data/MDXExecute`, { MDX: requete }).pipe(map(aplatir));
   }
 }
 

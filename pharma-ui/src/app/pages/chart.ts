@@ -13,7 +13,7 @@ export const PALETTE = ['#373A8B', '#6FB0AC', '#f4a62a', '#e0556b', '#7a5af8', '
 @Component({
   selector: 'app-chart',
   template: `<div class="wrap"><canvas #c></canvas></div>`,
-  styles: `.wrap { position: relative; height: 100%; min-height: 220px; } canvas { position: absolute; inset: 0; }`,
+  styles: `.wrap { position: relative; height: 100%; min-height: var(--chart-min, 220px); } canvas { position: absolute; inset: 0; }`,
 })
 export class ChartCmp implements OnDestroy {
   /** « pareto » : barres triées par ordre décroissant + courbe du pourcentage cumulé (axe de droite, 0–100 %). */
@@ -134,7 +134,7 @@ export class ChartCmp implements OnDestroy {
         onClick: (e, _els, chart) => { if (this.apresDrag) return; const r = chart.getElementsAtEventForMode(e.native as Event, base === 'line' ? 'index' : 'nearest', { intersect: base !== 'line' }, true); if (r.length) this.pick.emit(r[0].index); }, indexAxis: this.horizontal() && !pareto ? 'y' : 'x',
         plugins: { legend: { display: donut || ds.length > 1, position: donut ? 'right' : 'top', labels: { usePointStyle: true, boxWidth: 8 } } },
         scales: donut ? {} : radar ? { r: { beginAtZero: true, grid: { color: '#e3e8f1' }, angleLines: { color: '#e3e8f1' }, pointLabels: { font: { size: 11 } }, ticks: { backdropColor: 'transparent', callback: abrege } } } : {
-          x: { stacked: this.stacked() || ds.some(d => d.barre), offset: pareto || ds.some(d => d.barre) || undefined, grid: { display: this.horizontal() && !pareto, color: '#eef2f8' }, border: { display: false }, ticks: this.horizontal() && !pareto ? { callback: abrege } : {} },
+          x: { stacked: this.stacked() || ds.some(d => d.barre), offset: pareto || base === 'bar' || ds.some(d => d.barre) || undefined, grid: { display: this.horizontal() && !pareto, color: '#eef2f8' }, border: { display: false }, ticks: this.horizontal() && !pareto ? { callback: abrege } : {} },
           y: { stacked: this.stacked() || ds.some(d => d.barre), grid: { color: '#eef2f8' }, border: { display: false }, ticks: this.horizontal() && !pareto ? {} : { callback: abrege, ...(cGauche ? { color: cGauche } : {}) } },
           ...axeDroit('y1'), ...axeDroit('y2'),
           ...(pareto ? { y1: { position: 'right' as const, min: 0, max: 100, grid: { display: false }, border: { display: false }, ticks: { callback: (v: string | number) => v + ' %' } } } : {}),

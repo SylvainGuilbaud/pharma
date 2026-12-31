@@ -99,6 +99,7 @@ export const ES_TEXT: Record<string, string> = {
   "Adalimumab ×3 : médicament onéreux, tâche pour « Validation commandes ».": "Adalimumab ×3: medicamento costoso, tarea para «Validation commandes».",
   "Valider en tant que": "Aprobar como",
   "ou depuis la liste de travail": "o desde la lista de trabajo",
+  "niveau": "nivel",
   "Processus à 2 niveaux": "Proceso de 2 niveles",
   "Adalimumab ×30 (> 10 000 €) : processus graphique, validation puis direction.": "Adalimumab ×30 (> 10 000 €): proceso gráfico, validación y luego dirección.",
   "Toutes les API": "Todas las API",

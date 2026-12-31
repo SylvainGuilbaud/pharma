@@ -29,7 +29,7 @@ export interface ReponseCommande {
 }
 
 export interface Analytique { colonnes: string[]; lignes: { libelle: string; valeurs: number[] }[]; /** requête MDX (cube) ou SQL (état opérationnel) exécutée par l'API */ mdx?: string; sql?: string; }
-export interface Simulation { actif: number; intervalleMessageSecondes: number; intervalleCommandeSecondes?: number; intervalleWorkflowSecondes: number; commandes: number; workflows: number; prochainWorkflowDans: number; contournerFonds?: boolean; statutsSeulement?: boolean; }
+export interface Simulation { /** Heure du serveur « AAAA-MM-JJ HH:MM:SS » (fenêtres glissantes calées sur l'horloge de l'instance). */ heure?: string; actif: number; intervalleMessageSecondes: number; intervalleCommandeSecondes?: number; intervalleWorkflowSecondes: number; commandes: number; workflows: number; prochainWorkflowDans: number; contournerFonds?: boolean; statutsSeulement?: boolean; }
 
 export interface Membre { libelle: string; cle: string; valeurs: number[]; }
 export interface Exploration { colonnes: string[]; lignes: Membre[]; mdx?: string; }

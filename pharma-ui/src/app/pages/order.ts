@@ -1,7 +1,10 @@
 import { Component, OnDestroy, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { LiveTick } from './live-tick';
 import { vq } from './view';
+import { VentesMinute } from './ventes-minute';
+import { TopVentes } from './top-ventes';
 import { Api, Dispo, EtatCommande, GATEWAY, Pharmacie, ReponseCommande, Tache } from '../api';
 import { L, LOCALE, T, actionLabel } from '../i18n';
 
@@ -13,8 +16,9 @@ interface Recap { pharmacie: string; canal: string; circuit: string; remise: num
 
 @Component({
   selector: 'app-order',
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, VentesMinute, TopVentes],
   template: `
+    <div class="duo"><div class="gauche">
     <h1>{{ t.orderTitle }}</h1><p class="muted">{{ t.orderIntro }}</p>
     <div class="panel">
       <h3>{{ t.quick }}</h3>
@@ -29,19 +33,19 @@ interface Recap { pharmacie: string; canal: string; circuit: string; remise: num
       <h3>{{ L('Voir les processus', 'View the processes') }}</h3>
       @for (l of liensBpl; track l.label) { <a class="btn-lien" [routerLink]="['/view']" [queryParams]="vq(l.url, l.label)">{{ l.label }}</a> }
     </div>
-    <div class="panel form">
+    <div class="panel">
+    <div class="form">
+      <label>{{ t.search }}<input class="rech" [(ngModel)]="q" [placeholder]="t.search" (input)="search()" (focus)="open()" (blur)="close()"></label>
       <label>{{ t.pharmacy }}<select [(ngModel)]="pharmacie" (ngModelChange)="search()">@for (p of pharmacies(); track p.id) { <option [ngValue]="p.id">{{ p.nom }} ({{ p.ville }}){{ libReste(p) }}</option> }</select></label>
       <label>{{ t.channel }}<select [(ngModel)]="canal"><option>Portail</option><option>Mobile</option><option>EDI</option><option>Téléphone</option></select></label>
       <label>{{ t.circuit }}<select [(ngModel)]="circuit"><option value="">{{ t.circuitAuto }}</option><option value="pyprod">{{ L('1 niveau', '1 level') }}</option><option value="bpl">{{ L('2 niveaux (processus)', '2 levels (process)') }}</option></select></label>
     </div>
-    <div class="panel">
-      <input [(ngModel)]="q" [placeholder]="t.search" (input)="search()" (focus)="open()" (blur)="close()">
       @if (showList()) {
         <p class="muted nb">{{ found().length }} {{ t.productsAvailable }}</p>
         <div class="hits">@for (p of found(); track p.produit) { <div class="hit" [class.rup]="p.etat === 'Rupture'">
+          <button class="sec" [disabled]="p.etat === 'Rupture'" (mousedown)="$event.preventDefault()" (click)="add(p, 1)">{{ t.add }}</button>
           <span class="etat" [class.tendu]="p.etat === 'Tendu'" [class.rupt]="p.etat === 'Rupture'">{{ etat(p.etat) }}</span>
-          {{ p.nom }} <span class="muted">{{ p.dci }}@if (p.laboratoire) { · {{ p.laboratoire }} } · {{ p.prix }} € · {{ t.stock }} {{ p.stock }}@if (p.froid) { · ❄ }</span>
-          <button class="sec" [disabled]="p.etat === 'Rupture'" (mousedown)="$event.preventDefault()" (click)="add(p, 1)">{{ t.add }}</button></div> }
+          {{ p.nom }} <span class="muted">{{ p.dci }}@if (p.laboratoire) { · {{ p.laboratoire }} } · {{ p.prix }} € · {{ t.stock }} {{ p.stock }}@if (p.froid) { · ❄ }</span></div> }
         </div>
       }
       <h3>{{ t.basket }}</h3>
@@ -74,7 +78,7 @@ interface Recap { pharmacie: string; canal: string; circuit: string; remise: num
             }
           </div>
         }
-        @if (r.circuit) { <p>{{ t.process }} : <span class="chip">{{ r.circuit }}</span> {{ r.niveaux }} {{ t.levels }} · {{ t.amount }} : {{ r.montantEstime }} €</p> }
+        @if (r.circuit) { <p>{{ t.process }} : {{ r.niveaux }} {{ (r.niveaux ?? 0) > 1 ? t.levels : L('niveau', 'level') }} · {{ t.amount }} : {{ r.montantEstime }} €</p> }
         @for (m of r.motifs ?? []; track m) { <span class="chip rose">{{ m }}</span> }
         @if (recap(); as c) {
           <p class="muted">{{ c.pharmacie }} · {{ c.canal }}@if (c.remise) { · {{ t.discount }} {{ c.remise }} % }</p>
@@ -90,14 +94,17 @@ interface Recap { pharmacie: string; canal: string; circuit: string; remise: num
         </p>
       </div>
     }
-    @if (err()) { <p class="error">{{ err() }}@if (trace()) { · <a [routerLink]="['/view']" [queryParams]="vq(gw + trace(), 'Visual Trace')">🔍 {{ t.openTrace }}</a> }</p> }`,
-  styles: `.btn-lien { display: inline-block; margin: .2rem .6rem .2rem 0; font-weight: 600; } .valid { border-left: 4px solid #373A8B; padding: .3rem .8rem; margin: .5rem 0; background: #f6f8fc; border-radius: 8px; } .valid.fait { border-left-color: #6FB0AC; } .msg-valid { background: #eef2f8; border-radius: 8px; padding: .4rem .7rem; font-style: italic; }
+    @if (err()) { <p class="error">{{ err() }}@if (trace()) { · <a [routerLink]="['/view']" [queryParams]="vq(gw + trace(), 'Visual Trace')">🔍 {{ t.openTrace }}</a> }</p> }
+    </div>
+    <aside class="droite"><app-ventes-minute /><app-top-ventes /></aside></div>`,
+  styles: `.duo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(340px, 30%); gap: 1.2rem; align-items: start; } .gauche { min-width: 0; } .droite { position: sticky; top: 1rem; display: grid; gap: .6rem; max-height: calc(100vh - 2rem); overflow-y: auto; } .droite .panel { padding: .6rem .8rem; margin: 0; } @media (max-width: 1150px) { .duo { grid-template-columns: 1fr; } .droite { position: static; } } .btn-lien { display: inline-block; margin: .2rem .6rem .2rem 0; font-weight: 600; } .valid { border-left: 4px solid #373A8B; padding: .3rem .8rem; margin: .5rem 0; background: #f6f8fc; border-radius: 8px; } .valid.fait { border-left-color: #6FB0AC; } .msg-valid { background: #eef2f8; border-radius: 8px; padding: .4rem .7rem; font-style: italic; }
     .etat-cmd { padding: .4rem .7rem; border-radius: 8px; background: #eef2f8; } .etat-cmd.ok { background: #e3f2ef; } .etat-cmd.ko { background: #fbe3e7; }
     .recap { border-collapse: collapse; margin: .4rem 0 .8rem; font-size: .9rem; } .recap th, .recap td { padding: .25rem .8rem; border-bottom: 1px solid #eef2f8; text-align: left; } .recap .n { text-align: right; font-variant-numeric: tabular-nums; } .total { font-size: 1.1rem; margin: .6rem 0 .2rem; } .seuil { color: #0d6b4a; margin: 0 0 .4rem; } .seuil.over { color: #a1212f; font-weight: 600; } .panel { margin-bottom: 1rem; } .panel button { margin-right: .5rem; } .form { display: flex; gap: 1rem; flex-wrap: wrap; }
-    label { display: grid; gap: .2rem; font-size: .85rem; } .hit { padding: .3rem 0; } .hit.rup { opacity: .5; } .etat { display: inline-block; min-width: 6rem; text-align: center; font-size: .75rem; border-radius: 999px; padding: .05rem .5rem; margin-right: .4rem; background: #d8f3e8; color: #0d6b4a; } .etat.tendu { background: #fdecc8; color: #8a5a00; } .etat.rupt { background: #fadadd; color: #a1212f; } .nb { margin: .3rem 0 0; } .hits { max-height: 11rem; overflow-y: auto; border: 1px solid #d8dee9; border-radius: 8px; padding: .2rem .7rem; margin: .3rem 0 .8rem; background: #fff; }`,
+    label { display: grid; gap: .2rem; font-size: .85rem; } .rech { width: 14rem; } .hit { padding: .2rem 0; display: flex; align-items: center; gap: .4rem; font-size: .78rem; white-space: nowrap; } .hit .etat { flex: none; min-width: 4.6rem; margin-right: 0; } .hit .muted { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; } .hit button { flex: none; font-size: .75rem; border-radius: 999px; padding: .05rem .7rem; min-width: 4.6rem; line-height: 1.3; } .hit.rup { opacity: .5; } .etat { display: inline-block; min-width: 6rem; text-align: center; font-size: .75rem; border-radius: 999px; padding: .05rem .5rem; margin-right: .4rem; background: #d8f3e8; color: #0d6b4a; } .etat.tendu { background: #fdecc8; color: #8a5a00; } .etat.rupt { background: #fadadd; color: #a1212f; } .nb { margin: .3rem 0 0; } .hits { max-height: 11rem; overflow-y: auto; border: 1px solid #d8dee9; border-radius: 8px; padding: .2rem .7rem; margin: .3rem 0 .8rem; background: #fff; }`,
 })
 export class Order implements OnDestroy {
   private readonly api = inject(Api);
+  private readonly live = inject(LiveTick);
   protected readonly t = T; protected readonly L = L; protected readonly label = actionLabel; protected readonly gw = GATEWAY; protected readonly vq = vq;
   pharmacies = signal<Pharmacie[]>([]); found = signal<Dispo[]>([]); basket = signal<Ligne[]>([]);
   etatCmd = signal<EtatCommande | null>(null); private minuteur: ReturnType<typeof setInterval> | null = null;
@@ -172,7 +179,7 @@ export class Order implements OnDestroy {
   private suivre(session?: string) {
     this.arreter(); this.etatCmd.set(null);
     if (!session) return;
-    const tour = () => this.api.etatCommande(session).subscribe({ next: e => { this.etatCmd.set(e); if (['Non placée', 'Rejetée', 'Refusée'].includes(e.etat) || e.statut === 'Livrée') this.arreter(); }, error: () => {} });
+    const tour = () => this.api.etatCommande(session).subscribe({ next: e => { const av = this.etatCmd(); this.etatCmd.set(e); if (!av || av.etat !== e.etat || av.statut !== e.statut) this.live.pulse(); if (['Non placée', 'Rejetée', 'Refusée'].includes(e.etat) || e.statut === 'Livrée') this.arreter(); }, error: () => {} });
     tour(); this.minuteur = setInterval(tour, 3000);
   }
   private arreter() { if (this.minuteur) { clearInterval(this.minuteur); this.minuteur = null; } }
@@ -185,7 +192,7 @@ export class Order implements OnDestroy {
     const body: any = { pharmacie: this.pharmacie, canal: this.canal, lignes: this.basket().map(l => ({ produit: l.produit, quantite: l.quantite })) };
     if (this.circuit) body.circuit = this.circuit;
     this.api.commander(body).subscribe({
-      next: r => { this.busy.set(false); this.rep.set(r.body); this.basket.set([]); this.garder(); this.suivre(r.body?.session); },
+      next: r => { this.busy.set(false); this.rep.set(r.body); this.basket.set([]); this.garder(); this.live.pulse(); this.suivre(r.body?.session); },
       error: e => { this.busy.set(false); this.err.set(`${this.t.error} ${e.status} ${e.error?.erreur ?? ''}`); this.trace.set(e.error?.traceUrl ?? ''); this.rep.set(null); this.etatCmd.set(null); this.arreter(); this.garder(); },
     });
   }

@@ -16,7 +16,7 @@ import { DetailPopup } from './detail-popup';
 import { vq } from './view';
 
 type Onglet = 'ventes' | 'stocks' | 'jour' | 'fonds' | 'pareto' | 'radar' | 'indicateurs' | 'supplychain' | 'carte' | 'question';
-type Cube = 'PharmaVentes' | 'PharmaStocks' | 'PharmaFonds' | 'PharmaControles';
+type Cube = 'PharmaVentes' | 'PharmaStocks' | 'PharmaFonds' | 'PharmaControles' | 'SalesOrderCube' | 'SalesOrderLineCube' | 'SalesShipmentCube' | 'SupplyShipmentCube' | 'ProductInventoryCube' | 'IssueCube';
 /** Un panneau : une requête DeepSee (pivot enregistré ou MDX sur un cube) affichée en graphique ou en tableau. */
 interface Panneau {
   id: string; titre: string; type: 'bar' | 'line' | 'doughnut' | 'table' | 'pareto' | 'radar'; /** Radar : nombre maximal d'axes (les plus forts) ; normaliser : chaque série ramenée à un indice 100 = sa valeur maximale, pour comparer des mesures d'unités différentes. */ top?: number; normaliser?: boolean; /** Radar : pastilles pour choisir les axes (régions) affichés. */ filtreAxes?: boolean; /** Radar de profil : une seule région à la fois ; les axes sont les mesures (colonnes). */ regionUnique?: boolean; /** Radar : filtre de région unique (ou toutes) appliqué à la requête. */ filtreRegion?: boolean; /** Filtre de région : comparer à la moyenne des AUTRES régions (sinon de toutes). */ autres?: boolean; /** Dimension portant la région (défaut Pharmacie). */ dimRegion?: string; /** Requête MDX (région × axe) dont le maximum par mesure fixe l'échelle commune à toutes les régions. */ echelle?: string; large?: boolean; horizontal?: boolean; chrono?: boolean; recentPremier?: boolean; fenetre?: boolean; drill?: Drill; cols?: number[]; /** Colonnes (mesures) affichées en mode graphique seulement ; le tableau les montre toutes. */ /** Requête MDX complémentaire (mêmes lignes) dont les colonnes s'ajoutent à celles du panneau, rapprochées par libellé de ligne. */ serieSup?: string; /** À partir de cette colonne, les séries sont tracées en barres empilées (une pile par libellé) sous la courbe des premières. */ barresDepuis?: number; colsGraphique?: number[]; /** Colonne tracée en courbe sur un axe vertical à droite (échelle propre) en mode graphique. */ colsDroite?: number[]; /** Pareto : mesure (colonne) affichée au départ, les autres sont proposées en bascule. */ colDef?: number; unite?: string;
@@ -102,7 +102,17 @@ const ONGLETS: Record<Onglet, { titre: string; kpis: Kpi[]; panneaux: Panneau[] 
     ],
   },
   indicateurs: { titre: L('Indicateurs', 'Indicators'), kpis: [], panneaux: [] },
-  supplychain: { titre: 'Supply Chain', kpis: [], panneaux: [] },
+  supplychain: {
+    titre: 'Supply Chain', kpis: [], panneaux: [
+      { id: 'sc1', titre: L('Supply Chain · Commandes clients par région', 'Supply Chain · Customer orders by region'), type: 'bar', horizontal: true, cols: [0], mdx: 'SELECT {[Measures].[totalOrderValue],[Measures].[%COUNT]} ON 0, NON EMPTY [salesRegion].[H1].[salesRegion].Members ON 1 FROM [SalesOrderCube]', drill: { cube: 'SalesOrderCube', mesures: ['totalOrderValue', '%COUNT'] } },
+      { id: 'sc2', titre: L('Supply Chain · Commandes clients par mois', 'Supply Chain · Customer orders per month'), type: 'bar', chrono: true, colsDroite: [1], mdx: 'SELECT {[Measures].[totalOrderValue],[Measures].[%COUNT]} ON 0, NON EMPTY [orderPlacedDate].[H1].[Month].Members ON 1 FROM [SalesOrderCube]', drill: { cube: 'SalesOrderCube', mesures: ['totalOrderValue', '%COUNT'] } },
+      { id: 'sc3', titre: L('Supply Chain · Livraisons clients : ponctualité', 'Supply Chain · Customer deliveries: punctuality'), type: 'doughnut', cols: [0], mdx: 'SELECT {[Measures].[%COUNT]} ON 0, NON EMPTY [actualVsCommittedDelivery].[H1].[status].Members ON 1 FROM [SalesShipmentCube]', drill: { cube: 'SalesShipmentCube', mesures: ['%COUNT'] } },
+      { id: 'sc4', titre: L('Supply Chain · Réceptions par fournisseur', 'Supply Chain · Receipts per supplier'), type: 'bar', horizontal: true, cols: [0], mdx: 'SELECT {[Measures].[%COUNT]} ON 0, NON EMPTY [supplier].[H1].[name].Members ON 1 FROM [SupplyShipmentCube]', drill: { cube: 'SupplyShipmentCube', mesures: ['%COUNT'] } },
+      { id: 'sc5', titre: L('Supply Chain · Stocks par classe thérapeutique', 'Supply Chain · Stock by therapeutic class'), type: 'pareto', mdx: 'SELECT {[Measures].[totalValue],[Measures].[totalQuantity]} ON 0, NON EMPTY [productClass].[H1].[class].Members ON 1 FROM [ProductInventoryCube]', drill: { cube: 'ProductInventoryCube', mesures: ['totalValue', 'totalQuantity'] } },
+      { id: 'sc6', titre: L('Supply Chain · Ventes par classe (lignes de commande)', 'Supply Chain · Sales by class (order lines)'), type: 'pareto', mdx: 'SELECT {[Measures].[lineValue],[Measures].[quantity]} ON 0, NON EMPTY [productClass].[H1].[productClass].Members ON 1 FROM [SalesOrderLineCube]', drill: { cube: 'SalesOrderLineCube', mesures: ['lineValue', 'quantity'] } },
+      { id: 'sc7', titre: L('Supply Chain · Incidents par catégorie', 'Supply Chain · Issues by category'), type: 'doughnut', cols: [0], mdx: 'SELECT {[Measures].[%COUNT]} ON 0, NON EMPTY [issueCategory].[H1].[issueCategory].Members ON 1 FROM [IssueCube]', drill: { cube: 'IssueCube', mesures: ['%COUNT'] } },
+    ],
+  },
   carte: { titre: L('Carte', 'Map'), kpis: [], panneaux: [] },
   question: { titre: L('Question', 'Ask'), kpis: [], panneaux: [] },
   ventes: {
@@ -473,7 +483,7 @@ export class Pilotage implements OnInit, OnDestroy {
   basculerApi(p: Panneau) { this.apiOuvertes.update(s => { const n = new Set(s); n.has(p.id) ? n.delete(p.id) : n.add(p.id); return n; }); }
   /** API REST DeepSee consommées par un panneau : requête d'affichage (rafraîchie toutes les 10 s), dimensions du drill-down et lignes sources à la demande. */
   appels(p: Panneau): { methode: string; url: string; note: string; corps?: string }[] {
-    const base = '/api/deepsee/v3/PHARMA', r: { methode: string; url: string; note: string; corps?: string }[] = [];
+    const cubeP = p.drill?.cube ?? this.cubeDe(p.mdx ?? ''), base = `/api/deepsee/v3/${/^Pharma/.test(cubeP) || !cubeP ? 'PHARMA' : 'SC'}`, r: { methode: string; url: string; note: string; corps?: string }[] = [];
     const c = this.chemin(p), libre = this.axeLibre(p), dr = p.drill, f = this.fenetre();
     const json = (o: unknown) => JSON.stringify(o, null, 2);
     const fen = f && f.pid !== p.id;

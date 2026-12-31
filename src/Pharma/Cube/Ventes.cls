@@ -47,6 +47,12 @@ XData Cube [ XMLNamespace = "http://www.intersystems.com/deepsee" ]
       <level name="Pharmacie" displayName="Pharmacie" sourceExpression="%source.Commande.Pharmacie.Nom_&quot; (&quot;_%source.Commande.Pharmacie.Ville_&quot;)&quot;"/>
     </hierarchy>
   </dimension>
+  <dimension name="Ville" displayName="Ville" type="data" hasAll="true" allCaption="Toutes les villes">
+    <hierarchy name="H1">
+      <level name="Ville" displayName="Ville" sourceExpression="%source.Commande.Pharmacie.Ville"/>
+      <level name="Pharmacie" displayName="Pharmacie" sourceExpression="%source.Commande.Pharmacie.Nom"/>
+    </hierarchy>
+  </dimension>
   <dimension name="Groupement" displayName="Groupement" type="data" hasAll="true" allCaption="Tous les groupements">
     <hierarchy name="H1">
       <level name="Groupement" displayName="Groupement" sourceExpression="%source.Commande.Pharmacie.Groupement"/>

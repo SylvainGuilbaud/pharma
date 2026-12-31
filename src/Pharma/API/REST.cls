@@ -840,7 +840,7 @@ ClassMethod PiloterSimulation() As %Status
 
 ClassMethod EtatSimulation() As %DynamicObject [ Private ]
 {
-	Set tObj={"actif":(''##class(Pharma.Sim.Control).Actif()),"intervalleMessageSecondes":(##class(Pharma.Sim.Control).#INTERVALLEMESSAGE),"intervalleCommandeSecondes":(##class(Pharma.Sim.Control).#INTERVALLECOMMANDE),"intervalleWorkflowSecondes":(##class(Pharma.Sim.Control).#INTERVALLEWORKFLOW),"contournerFonds":(''##class(Pharma.Sim.Control).FondsContournes()),"statutsSeulement":(''##class(Pharma.Sim.Control).StatutsSeulement())}
+	Set tObj={"heure":($ZDATETIME($HOROLOG,3)),"actif":(''##class(Pharma.Sim.Control).Actif()),"intervalleMessageSecondes":(##class(Pharma.Sim.Control).#INTERVALLEMESSAGE),"intervalleCommandeSecondes":(##class(Pharma.Sim.Control).#INTERVALLECOMMANDE),"intervalleWorkflowSecondes":(##class(Pharma.Sim.Control).#INTERVALLEWORKFLOW),"contournerFonds":(''##class(Pharma.Sim.Control).FondsContournes()),"statutsSeulement":(''##class(Pharma.Sim.Control).StatutsSeulement())}
 	Set tObj.commandes=+$GET(^Pharma.Sim("Stats","Commandes"))
 	Set tObj.workflows=+$GET(^Pharma.Sim("Stats","Workflows"))
 	Set tD=+$GET(^Pharma.Sim("Dernier","workflow"))
