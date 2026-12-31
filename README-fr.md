@@ -1,5 +1,7 @@
 # Démonstration PHARMA : distributeur pharmaceutique
 
+<p align="center"><img src="docs/pharma/logo.png" alt="PHARMA" width="160"></p>
+
 > English version: [README.md](README.md)
 
 ## Présentation 

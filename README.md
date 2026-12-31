@@ -1,5 +1,7 @@
 # PHARMA demo: pharmaceutical distributor
 
+<p align="center"><img src="docs/pharma/logo.png" alt="PHARMA" width="160"></p>
+
 > Version française : [README-fr.md](README-fr.md)
 
 ## Overview 
