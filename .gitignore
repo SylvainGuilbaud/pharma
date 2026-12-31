@@ -12,3 +12,4 @@ key
 .env
 .env.*
 .venv/
+pharma-ui/certs/

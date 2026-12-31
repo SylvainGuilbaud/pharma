@@ -26,7 +26,8 @@ export class Rafale {
   private compteur = 0;
   /** Requêtes de commande en vol au plus nombreuses : au-delà, elles attendent leur tour (des milliers de requêtes simultanées saturent les connexions du navigateur,
    *  d'où des « HTTP 0 » sans réponse du serveur). Une commande qui échoue sans réponse (HTTP 0) est retentée deux fois. */
-  private static readonly SIMULTANEES = 6;
+  /** HTTP/1.1 : 6 connexions par serveur au plus côté navigateur ; HTTP/2 : les requêtes se multiplexent sur une connexion. */
+  private static readonly SIMULTANEES = (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.nextHopProtocol === 'h2' ? 40 : 6;
   private enVol = 0;
   private file: (() => void)[] = [];
   private pendants = new Map<number, number>();

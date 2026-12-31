@@ -66,6 +66,9 @@ services:
     depends_on: [webgateway]
     ports:
       - "127.0.0.1:4304:80"
+      - "127.0.0.1:4443:443"
+    volumes:
+      - ./pharma-ui/certs:/etc/nginx/certs:ro
     networks: [pharma-net]
 
 volumes:
