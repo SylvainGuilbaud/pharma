@@ -2,7 +2,7 @@
 
 > Version française : [README-fr.md](README-fr.md)
 
-## Overview (InterSystems Open Exchange)
+## Overview 
 
 **PHARMA** shows a pharmaceutical distributor running on **one single InterSystems IRIS 2026.1 instance**: reference data and columnar fact tables, real-time analytics cubes, an interoperability production with human validation, a REST API and an Angular portal.
 It is a complete example where the same data serves the transaction, the message flow, the decision and the analysis, with no copy or synchronization between tools.

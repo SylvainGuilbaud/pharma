@@ -2,7 +2,7 @@
 
 > English version: [README.md](README.md)
 
-## Présentation (InterSystems Open Exchange)
+## Présentation 
 
 **PHARMA** montre un distributeur pharmaceutique qui tourne sur **une seule instance InterSystems IRIS 2026.1** : référentiels et tables de faits en colonnes, cubes d'analyse en temps réel, production d'interopérabilité avec validation humaine, API REST et portail Angular.
 C'est un exemple complet où la même donnée sert à la transaction, au flux de messages, à la décision et à l'analyse, sans copie ni synchronisation entre outils.
