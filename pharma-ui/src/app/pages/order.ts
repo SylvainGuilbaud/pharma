@@ -38,16 +38,16 @@ interface Recap { heure?: number; pharmacie: string; canal: string; circuit: str
       </div>
       <div class="ligne">
       <p class="rafale">
-        <button class="sec" (click)="agir($event, 3, () => rafale.lancer(rafN, rafMin))" [title]="titreLien(3)">{{ L('Lancer', 'Start') }}</button>
-        <input type="number" min="1" max="10000" [(ngModel)]="rafN" class="num"> {{ L('commandes simples aléatoires sur les', 'random simple orders over the next') }}
-        <input type="number" min="0.05" max="120" step="0.1" [(ngModel)]="rafMin" class="num"> {{ L('prochaines minutes', 'minutes') }}
+        <button class="sec" (click)="agir($event, 3, () => rafale.lancer(rafN, rafSec / 60))" [title]="titreLien(3)">{{ L('Lancer', 'Start') }}</button>
+        <input type="number" min="1" max="10000" list="listeN" [(ngModel)]="rafN" class="num"><datalist id="listeN"><option value="10"><option value="20"><option value="50"><option value="100"><option value="1000"></datalist> {{ L('commandes simples aléatoires sur cette durée', 'random simple orders over this duration') }}
+        <input type="number" min="1" max="7200" step="1" list="listeS" [(ngModel)]="rafSec" class="num"><datalist id="listeS"><option value="1"><option value="5"><option value="10"><option value="20"><option value="30"></datalist> {{ L('secondes', 'seconds') }}
       </p>
       @for (l of rafale.lots(); track l.id) {
         <div class="lot" [style.--c]="l.couleur">
           <span class="pastille"></span>
           <b>{{ l.total }} {{ L('commandes', 'orders') }} · {{ duree(l.minutes) }}</b>
           @if (l.termine) { <span class="chrono">✓ {{ L('terminé', 'done') }} {{ heure(l.termine) }}</span> } @else { <span class="chrono">⏱ {{ chrono(rafale.reste(l)) }}</span> <span class="muted">{{ L('lancé à', 'started at') }} {{ heure(l.debut) }}</span> }
-          <span>{{ l.envoyees }} / {{ l.total }} {{ L('envoyées', 'sent') }}@if (l.echecs) { · {{ l.echecs }} {{ L('échec(s)', 'failed') }} }</span>
+          <span>{{ l.envoyees }} / {{ l.total }} {{ L('envoyées', 'sent') }}@if (l.termine) { {{ L('en', 'in') }} {{ ((l.termine - l.debut) / 1000).toFixed(1) }} s }@if (l.echecs) { · {{ l.echecs }} {{ L('échec(s)', 'failed') }} }</span>
           @if (l.echecs) { <button class="sec mini" (click)="basculerEchecs(l.id)">{{ echecsOuverts().has(l.id) ? '▾' : '▸' }} {{ L('Voir les échecs', 'View failures') }}</button> }
           <button class="sec mini fin" (click)="rafale.annuler(l.id)">{{ l.termine ? '✕ ' + L('Effacer', 'Clear') : L('Arrêter', 'Stop') }}</button>
           @if (echecsOuverts().has(l.id)) {
@@ -144,14 +144,14 @@ export class Order implements OnDestroy {
   }
   protected titreLien(i: number) { return `${L('Ctrl/⌘ + clic', 'Ctrl/⌘ + click')} : ${this.liensBpl[i].label}`; }
   /** Durée d'un lot : en secondes sous la minute, sinon en minutes (décimales conservées). */
-  protected duree(m: number) { return m < 1 ? `${Math.round(m * 60)} s` : `${+m.toFixed(2)} min`; }
+  protected duree(m: number) { return `${Math.round(m * 60)} s`; }
   protected readonly aide = signal(false);
   /** Contournement de la dotation globale (état du serveur) : le contrôle de fonds accepte toutes les commandes. */
   protected readonly contourne = signal(false);
   protected contourner(v: boolean) { this.api.contournerFonds(v).subscribe(r => this.contourne.set(!!r.contournerFonds)); }
   protected readonly echecsOuverts = signal<Set<number>>(new Set());
   protected basculerEchecs(id: number) { this.echecsOuverts.update(s => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; }); }
-  protected rafN = 10; protected rafMin = 1;
+  protected rafN = 10; protected rafSec = 60;
   protected readonly t = T; protected readonly L = L; protected readonly label = actionLabel; protected readonly gw = GATEWAY; protected readonly vq = vq;
   pharmacies = signal<Pharmacie[]>([]); found = signal<Dispo[]>([]); basket = signal<Ligne[]>([]);
   /** Historique des changements d'état de la dernière commande manuelle, avec l'heure à laquelle chacun a été constaté. */

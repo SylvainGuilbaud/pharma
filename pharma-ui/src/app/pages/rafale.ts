@@ -44,7 +44,7 @@ export class Rafale {
   }
 
   lancer(n: number, minutes: number) {
-    n = Math.max(1, Math.min(10000, Math.floor(n))); minutes = Math.max(0.05, Math.min(120, Number.isFinite(minutes) ? minutes : 1));   // fractions de minute autorisées (0,05 min = 3 s)
+    n = Math.max(1, Math.min(10000, Math.floor(n))); minutes = Math.max(1 / 60, Math.min(120, Number.isFinite(minutes) ? minutes : 1));   // fractions de minute autorisées (1 s minimum)
     const debut = Date.now(), duree = minutes * 60000, id = ++this.compteur;
     // instants tirés au hasard sur la durée
     const instants = Array.from({ length: n }, () => debut + Math.random() * duree).sort((a, b) => a - b);
