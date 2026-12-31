@@ -4,6 +4,8 @@
 
 *Une démo InterSystems IRIS qui réunit stockage, analytique, interopérabilité et application web, et que l'on peut regarder réagir en direct.*
 
+**Démo en ligne : <https://pharma.63-177-72-122.sslip.io>** (connexion automatique).
+
 Un distributeur pharmaceutique manipule en permanence quatre sortes de choses : des **référentiels** (laboratoires, pharmacies, produits), des **flux** (commandes, expéditions, réceptions), des **décisions humaines** (valider une commande coûteuse) et des **indicateurs** (chiffre d'affaires, stocks, ruptures). Dans la plupart des systèmes d'information, chacune vit dans un outil différent, relié aux autres par des exports et des synchronisations.
 
 PHARMA est un projet de démonstration qui fait l'inverse : les quatre sont portés par **une seule instance InterSystems IRIS 2026.1**. Toutes les données sont fictives (laboratoires, pharmacies, prix, volumes). Seules les molécules et les codes ATC sont réels.
@@ -60,6 +62,8 @@ L'onglet « Pilotage » est conçu comme un support de formation sur l'**API RES
 Cela a un coût qu'il vaut mieux connaître. En charge, DeepSee peut renvoyer des erreurs internes lorsque plusieurs requêtes s'exécutent en même temps. Le portail y répond côté client par une file qui sérialise les requêtes, des nouveaux essais silencieux et un rafraîchissement limité à une fois toutes les trois secondes.
 
 ## Lancer le projet
+
+Sans rien installer, la démo est accessible en ligne : <https://pharma.63-177-72-122.sslip.io>. Pour la faire tourner chez soi :
 
 ```
 ./up.sh

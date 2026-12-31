@@ -9,7 +9,7 @@
 **PHARMA** montre un distributeur pharmaceutique qui tourne sur **une seule instance InterSystems IRIS 2026.1** : référentiels et tables de faits en colonnes, cubes d'analyse en temps réel, production d'interopérabilité avec validation humaine, API REST et portail Angular.
 C'est un exemple complet où la même donnée sert à la transaction, au flux de messages, à la décision et à l'analyse, sans copie ni synchronisation entre outils.
 
-**Démo en ligne : <https://pharma.63-177-72-122.sslip.io>** : connectez-vous avec `pharmacien.resp`, `logistique.resp` ou `direction.co` (mot de passe `IRIS4Good/`), passez une commande sur la page *Nouvelle commande* et regardez les quatre graphiques de droite se mettre à jour en temps réel.
+**Démo en ligne : <https://pharma.63-177-72-122.sslip.io>** : la connexion est automatique ; passez une commande sur la page *Nouvelle commande* et regardez les quatre graphiques de droite se mettre à jour en temps réel.
 
 Ce que vous pouvez essayer :
 * **Commandes et validation** : scénarios rapides (commande simple, médicament onéreux, plus de 10 000 € qui déclenche une validation à deux niveaux) et scénarios de contrôle de fonds ; listes de travail par rôle ; chemin complet dans la Visual Trace.

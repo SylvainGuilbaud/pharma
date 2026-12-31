@@ -9,7 +9,7 @@
 **PHARMA** shows a pharmaceutical distributor running on **one single InterSystems IRIS 2026.1 instance**: reference data and columnar fact tables, real-time analytics cubes, an interoperability production with human validation, a REST API and an Angular portal.
 It is a complete example where the same data serves the transaction, the message flow, the decision and the analysis, with no copy or synchronization between tools.
 
-**Live demo: <https://pharma.63-177-72-122.sslip.io>**: log in as `pharmacien.resp`, `logistique.resp` or `direction.co` (password `IRIS4Good/`), place an order on the *New order* page and watch the four charts on the right update in real time.
+**Live demo: <https://pharma.63-177-72-122.sslip.io>**: you are logged in automatically; place an order on the *New order* page and watch the four charts on the right update in real time.
 
 What you can try:
 * **Orders and validation**: quick scenarios (simple order, expensive drug, more than €10,000 which triggers a two-level validation) and funds-control scenarios; per-role worklists; the full path in the Visual Trace.
