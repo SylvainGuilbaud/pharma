@@ -1,7 +1,9 @@
 import { Component, OnDestroy, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { LiveTick } from './live-tick';
+import { Rafale } from './rafale';
+import { VentesPharmacies } from './ventes-pharmacies';
 import { vq } from './view';
 import { VentesMinute } from './ventes-minute';
 import { TopVentes } from './top-ventes';
@@ -12,26 +14,49 @@ interface Ligne { produit: number; nom: string; quantite: number; prix: number; 
 const SEUIL_VALIDATION = 3000, SEUIL_BPL = 10000;
 
 /** Détail de la commande envoyée, conservé avec son résultat pour le réafficher au retour de la Visual Trace. */
-interface Recap { pharmacie: string; canal: string; circuit: string; remise: number; total: number; lignes: { nom: string; quantite: number; prixNet: number; total: number }[] }
+interface Recap { heure?: number; pharmacie: string; canal: string; circuit: string; remise: number; total: number; lignes: { nom: string; quantite: number; prixNet: number; total: number }[] }
 
 @Component({
   selector: 'app-order',
-  imports: [FormsModule, RouterLink, VentesMinute, TopVentes],
+  imports: [FormsModule, RouterLink, VentesMinute, VentesPharmacies, TopVentes],
   template: `
     <div class="duo"><div class="gauche">
-    <h1>{{ t.orderTitle }}</h1><p class="muted">{{ t.orderIntro }}</p>
-    <div class="panel">
-      <h3>{{ t.quick }}</h3>
-      <button class="sec" (click)="quick('paracétamol', 2)">{{ t.qSimple }}</button>
+    <div class="panel relatif">
+      <button class="aide coin" (click)="aide.set(!aide())" [attr.aria-expanded]="aide()" [title]="L('Aide', 'Help')" [attr.aria-label]="L('Aide', 'Help')">ℹ️</button>
+      @if (aide()) { <p class="muted aide-texte">{{ t.orderIntro }}</p> }
+      <div class="ligne">
+      <button class="sec" (click)="agir($event, 2, () => quick('paracétamol', 2))" [title]="titreLien(2)">{{ t.qSimple }}</button>
       <button class="sec" (click)="quick('adalimumab', 3)">{{ t.qCostly }}</button>
-      <button class="sec" (click)="quick('adalimumab', 30, 'bpl')">{{ t.qTwo }}</button>
-      <h3>{{ L('Contrôle de fonds', 'Funds check') }}</h3>
-      <button class="sec" (click)="fonds('accepte')">{{ L('Commande acceptée', 'Accepted order') }}</button>
-      <button class="sec" (click)="fonds('suspendu')">{{ L('Compte suspendu', 'Suspended account') }}</button>
-      <button class="sec" (click)="fonds('plafond')">{{ L('Plafond par commande dépassé', 'Order ceiling exceeded') }}</button>
-      <button class="sec" (click)="fonds('tresorerie')">{{ L('Trésorerie insuffisante', 'Insufficient treasury') }}</button>
-      <h3>{{ L('Voir les processus', 'View the processes') }}</h3>
-      @for (l of liensBpl; track l.label) { <a class="btn-lien" [routerLink]="['/view']" [queryParams]="vq(l.url, l.label)">{{ l.label }}</a> }
+      <button class="sec" (click)="agir($event, 1, () => quick('adalimumab', 30, 'bpl'))" [title]="titreLien(1)">{{ t.qTwo }}</button>
+      </div>
+      <div class="ligne">
+      <button class="sec" (click)="agir($event, 0, () => fonds('accepte'))" [title]="titreLien(0)">{{ L('Commande acceptée', 'Accepted order') }}</button>
+      <button class="sec" (click)="agir($event, 0, () => fonds('suspendu'))" [title]="titreLien(0)">{{ L('Compte suspendu', 'Suspended account') }}</button>
+      <button class="sec" (click)="agir($event, 0, () => fonds('plafond'))" [title]="titreLien(0)">{{ L('Plafond par commande dépassé', 'Order ceiling exceeded') }}</button>
+      <button class="sec" (click)="agir($event, 0, () => fonds('tresorerie'))" [title]="titreLien(0)">{{ L('Trésorerie insuffisante', 'Insufficient treasury') }}</button>
+      </div>
+      <div class="ligne">
+      <p class="rafale">
+        <button class="sec" (click)="agir($event, 3, () => rafale.lancer(rafN, rafMin))" [title]="titreLien(3)">{{ L('Lancer', 'Start') }}</button>
+        <input type="number" min="1" max="500" [(ngModel)]="rafN" class="num"> {{ L('commandes simples aléatoires sur les', 'random simple orders over the next') }}
+        <input type="number" min="1" max="120" [(ngModel)]="rafMin" class="num"> {{ L('prochaines minutes', 'minutes') }}
+      </p>
+      @for (l of rafale.lots(); track l.id) {
+        <div class="lot" [style.--c]="l.couleur">
+          <span class="pastille"></span>
+          <b>{{ l.total }} {{ L('commandes', 'orders') }} · {{ l.minutes }} min</b>
+          @if (l.termine) { <span class="chrono">✓ {{ L('terminé', 'done') }} {{ heure(l.termine) }}</span> } @else { <span class="chrono">⏱ {{ chrono(rafale.reste(l)) }}</span> }
+          <span>{{ l.envoyees }} / {{ l.total }} {{ L('envoyées', 'sent') }}@if (l.echecs) { · {{ l.echecs }} {{ L('échec(s)', 'failed') }} }</span>
+          @if (l.echecs) { <button class="sec mini" (click)="basculerEchecs(l.id)">{{ echecsOuverts().has(l.id) ? '▾' : '▸' }} {{ L('Voir les échecs', 'View failures') }}</button> }
+          <button class="sec mini fin" (click)="rafale.annuler(l.id)">{{ l.termine ? '✕ ' + L('Effacer', 'Clear') : L('Arrêter', 'Stop') }}</button>
+          @if (echecsOuverts().has(l.id)) {
+            <ul class="echecs">@for (x of l.details ?? []; track $index) {
+              <li><time>{{ heure(x.t) }}</time> {{ x.pharmacie }} · {{ x.message }}@if (x.traceUrl) { · <a [routerLink]="['/view']" [queryParams]="vq(gw + x.traceUrl, 'Visual Trace')">🔍 Visual Trace</a> }</li>
+            } @empty { <li>{{ L('Détail non disponible (lot repris après un rafraîchissement).', 'Details unavailable (batch resumed after a page refresh).') }}</li> }</ul>
+          }
+        </div>
+      }
+      </div>
     </div>
     <div class="panel">
     <div class="form">
@@ -62,7 +87,8 @@ interface Recap { pharmacie: string; canal: string; circuit: string; remise: num
       <div class="panel res">
         <h3>{{ r.commande ? t.created201 + ' · ' + t.orderNo + r.commande : t.inValidation }}</h3>
         @if (etatCmd(); as e) { <p class="etat-cmd" [class.ok]="e.etat === 'Placée'" [class.ko]="e.etat === 'Non placée' || e.etat === 'Rejetée' || e.etat === 'Refusée'">
-          <b>{{ L('État de la commande', 'Order status') }} : {{ libEtat(e) }}</b>@if (e.motif) { <span class="muted"> · {{ e.motif }}</span> }</p> }
+          @if (r.traceUrl) { <a class="trace" [routerLink]="['/view']" [queryParams]="vq(gw + r.traceUrl, 'Visual Trace')" [title]="t.openTrace" [attr.aria-label]="t.openTrace">🔍</a> }<b>{{ L('État de la commande', 'Order status') }} : {{ libEtat(e) }}</b>@if (e.motif) { <span class="muted"> · {{ e.motif }}</span> }
+          @if (histo().length) { <span class="histo">@for (h of histo(); track $index) { <span class="jalon"><time>{{ heure(h.t) }}</time> {{ h.nom }}</span> }</span> }</p> }
         @for (k of etatCmd()?.taches ?? []; track k.id) {
           <div class="valid" [class.fait]="k.etat === 'Terminée'">
             <p><span class="chip" [class.rose]="k.role !== 'Validation commandes'">{{ k.role }}</span> <b>{{ L('Validation', 'Approval') }} #{{ k.id }}</b> · <span class="muted">{{ L('demandée le', 'requested on') }} {{ loc(k.creee) }}</span></p>
@@ -88,16 +114,19 @@ interface Recap { pharmacie: string; canal: string; circuit: string; remise: num
             <tfoot><tr><td colspan="3"><b>{{ t.grandTotal }}</b></td><td class="n"><b>{{ fmt(c.total) }} €</b></td></tr></tfoot>
           </table>
         }
-        <p>
-          @if (r.traceUrl) { <a [routerLink]="['/view']" [queryParams]="vq(gw + r.traceUrl, 'Visual Trace')">🔍 {{ t.openTrace }}</a> · }
-          <a routerLink="/worklist">{{ t.goWorklist }}</a>
-        </p>
       </div>
     }
     @if (err()) { <p class="error">{{ err() }}@if (trace()) { · <a [routerLink]="['/view']" [queryParams]="vq(gw + trace(), 'Visual Trace')">🔍 {{ t.openTrace }}</a> }</p> }
     </div>
-    <aside class="droite"><app-ventes-minute /><app-top-ventes /></aside></div>`,
-  styles: `.duo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(340px, 30%); gap: 1.2rem; align-items: start; } .gauche { min-width: 0; } .droite { position: sticky; top: 1rem; display: grid; gap: .6rem; max-height: calc(100vh - 2rem); overflow-y: auto; } .droite .panel { padding: .6rem .8rem; margin: 0; } @media (max-width: 1150px) { .duo { grid-template-columns: 1fr; } .droite { position: static; } } .btn-lien { display: inline-block; margin: .2rem .6rem .2rem 0; font-weight: 600; } .valid { border-left: 4px solid #373A8B; padding: .3rem .8rem; margin: .5rem 0; background: #f6f8fc; border-radius: 8px; } .valid.fait { border-left-color: #6FB0AC; } .msg-valid { background: #eef2f8; border-radius: 8px; padding: .4rem .7rem; font-style: italic; }
+    <aside class="droite"><app-ventes-minute /><app-ventes-pharmacies /><app-top-ventes /></aside></div>`,
+  styles: `.lot { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .9rem; margin: .35rem 0 0; padding: .35rem .7rem; border-radius: 8px; border-left: 5px solid var(--c); background: color-mix(in srgb, var(--c) 16%, #fff); font-size: .85rem; } .lot .pastille { width: .65rem; height: .65rem; border-radius: 50%; background: var(--c); } .lot .chrono { background: #fff; } .lot .echecs { flex: 1 1 100%; margin: .2rem 0 0; padding-left: 1.1rem; font-size: .78rem; max-height: 9rem; overflow-y: auto; } .lot .echecs time { font-weight: 600; color: var(--blue); } .lot button.fin { margin-left: auto; } .lot button {  padding: .15rem .7rem; font-size: .8rem; }
+    .etat-cmd .trace { text-decoration: none; margin-right: .4rem; }
+    .histo { display: flex; flex-wrap: wrap; gap: .2rem .9rem; margin-top: .15rem; font-size: .72rem; font-weight: 400; color: #5b6b82; } .jalon time { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--blue); }
+    .relatif { position: relative; } button.aide.coin { position: absolute; top: .5rem; right: .6rem; } .aide-ligne { margin: 0 0 .4rem; } button.aide { background: none; padding: .1rem .2rem; font-size: 1.1rem; line-height: 1; } .aide-texte { margin: 0 2.2rem .6rem 0; }
+    .ligne { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin: .35rem 0; } .ligne .rafale { margin: 0; }
+    .ico { display: inline-block; margin-left: .25rem; padding: .2rem .45rem; border-radius: 999px; background: #e5edff; text-decoration: none; font-size: .9rem; line-height: 1; vertical-align: middle; } .ico:hover { background: #d3e0ff; }
+    .rafale { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: .3rem 0; } .rafale .num { width: 4.5rem; } .chrono { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--blue); background: #e5edff; border-radius: 999px; padding: .15rem .6rem; }
+    .duo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(340px, 30%); gap: 1.2rem; align-items: start; } .gauche { min-width: 0; } .droite { position: sticky; top: 1rem; display: grid; gap: .6rem; max-height: calc(100vh - 2rem); overflow-y: auto; } .droite .panel { padding: .6rem .8rem; margin: 0; } @media (max-width: 1150px) { .duo { grid-template-columns: 1fr; } .droite { position: static; } } .btn-lien { display: inline-block; margin: .2rem .6rem .2rem 0; font-weight: 600; } .valid { border-left: 4px solid #373A8B; padding: .3rem .8rem; margin: .5rem 0; background: #f6f8fc; border-radius: 8px; } .valid.fait { border-left-color: #6FB0AC; } .msg-valid { background: #eef2f8; border-radius: 8px; padding: .4rem .7rem; font-style: italic; }
     .etat-cmd { padding: .4rem .7rem; border-radius: 8px; background: #eef2f8; } .etat-cmd.ok { background: #e3f2ef; } .etat-cmd.ko { background: #fbe3e7; }
     .recap { border-collapse: collapse; margin: .4rem 0 .8rem; font-size: .9rem; } .recap th, .recap td { padding: .25rem .8rem; border-bottom: 1px solid #eef2f8; text-align: left; } .recap .n { text-align: right; font-variant-numeric: tabular-nums; } .total { font-size: 1.1rem; margin: .6rem 0 .2rem; } .seuil { color: #0d6b4a; margin: 0 0 .4rem; } .seuil.over { color: #a1212f; font-weight: 600; } .panel { margin-bottom: 1rem; } .panel button { margin-right: .5rem; } .form { display: flex; gap: 1rem; flex-wrap: wrap; }
     label { display: grid; gap: .2rem; font-size: .85rem; } .rech { width: 14rem; } .hit { padding: .2rem 0; display: flex; align-items: center; gap: .4rem; font-size: .78rem; white-space: nowrap; } .hit .etat { flex: none; min-width: 4.6rem; margin-right: 0; } .hit .muted { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; } .hit button { flex: none; font-size: .75rem; border-radius: 999px; padding: .05rem .7rem; min-width: 4.6rem; line-height: 1.3; } .hit.rup { opacity: .5; } .etat { display: inline-block; min-width: 6rem; text-align: center; font-size: .75rem; border-radius: 999px; padding: .05rem .5rem; margin-right: .4rem; background: #d8f3e8; color: #0d6b4a; } .etat.tendu { background: #fdecc8; color: #8a5a00; } .etat.rupt { background: #fadadd; color: #a1212f; } .nb { margin: .3rem 0 0; } .hits { max-height: 11rem; overflow-y: auto; border: 1px solid #d8dee9; border-radius: 8px; padding: .2rem .7rem; margin: .3rem 0 .8rem; background: #fff; }`,
@@ -105,18 +134,32 @@ interface Recap { pharmacie: string; canal: string; circuit: string; remise: num
 export class Order implements OnDestroy {
   private readonly api = inject(Api);
   private readonly live = inject(LiveTick);
+  protected readonly rafale = inject(Rafale);
+  private readonly router = inject(Router);
+  protected chrono(ms: number) { const s = Math.ceil(ms / 1000); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; }
+  /** Clic normal : l'action du bouton ; Ctrl/⌘ + clic : ouvre le schéma du processus (ou l'Analyzer) associé, lien `liensBpl[i]`. */
+  protected agir(ev: MouseEvent, i: number, action: () => void) {
+    if (ev.ctrlKey || ev.metaKey) { const l = this.liensBpl[i]; this.router.navigate(['/view'], { queryParams: vq(l.url, l.label) }); } else action();
+  }
+  protected titreLien(i: number) { return `${L('Ctrl/⌘ + clic', 'Ctrl/⌘ + click')} : ${this.liensBpl[i].label}`; }
+  protected readonly aide = signal(false);
+  protected readonly echecsOuverts = signal<Set<number>>(new Set());
+  protected basculerEchecs(id: number) { this.echecsOuverts.update(s => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; }); }
+  protected rafN = 10; protected rafMin = 1;
   protected readonly t = T; protected readonly L = L; protected readonly label = actionLabel; protected readonly gw = GATEWAY; protected readonly vq = vq;
   pharmacies = signal<Pharmacie[]>([]); found = signal<Dispo[]>([]); basket = signal<Ligne[]>([]);
+  /** Historique des changements d'état de la dernière commande manuelle, avec l'heure à laquelle chacun a été constaté. */
+  histo = signal<{ nom: string; t: number }[]>([]);
   etatCmd = signal<EtatCommande | null>(null); private minuteur: ReturnType<typeof setInterval> | null = null;
   rep = signal<ReponseCommande | null>(null); recap = signal<Recap | null>(null); err = signal(''); trace = signal(''); busy = signal(false);
   pharmacie = 1; canal = 'Portail'; circuit = ''; q = '';
 
   /** Dernier résultat de commande conservé pour l'onglet (sessionStorage) : au retour de la Visual Trace, les liens et le détail de la dernière commande sont réaffichés. */
   private static readonly CLE = 'pharma_derniere_commande';
-  private garder() { sessionStorage.setItem(Order.CLE, JSON.stringify({ rep: this.rep(), err: this.err(), trace: this.trace(), recap: this.recap() })); }
+  private garder() { sessionStorage.setItem(Order.CLE, JSON.stringify({ rep: this.rep(), err: this.err(), trace: this.trace(), recap: this.recap(), histo: this.histo() })); }
 
   constructor() {
-    try { const d = JSON.parse(sessionStorage.getItem(Order.CLE) ?? 'null'); if (d) { this.rep.set(d.rep ?? null); this.err.set(d.err ?? ''); this.trace.set(d.trace ?? ''); this.recap.set(d.recap ?? null); } } catch { /* ignoré */ }
+    try { const d = JSON.parse(sessionStorage.getItem(Order.CLE) ?? 'null'); if (d) { this.rep.set(d.rep ?? null); this.err.set(d.err ?? ''); this.trace.set(d.trace ?? ''); this.recap.set(d.recap ?? null); this.histo.set(d.histo ?? []); } } catch { /* ignoré */ }
     this.suivre(this.rep()?.session);
     this.api.pharmacies().subscribe(p => { this.pharmacies.set(p); if (p.length) this.pharmacie = p.reduce((m, x) => (x.resteBudget ?? -1) > (m.resteBudget ?? -1) ? x : m, p[0]).id; this.search(); }); }
   readonly seuil = SEUIL_VALIDATION; readonly seuilBpl = SEUIL_BPL;
@@ -124,6 +167,8 @@ export class Order implements OnDestroy {
   remise() { return this.pharmacies().find(p => p.id === this.pharmacie)?.remiseNegociee ?? 0; }
   net(prix: number) { return prix * (1 - this.remise() / 100); }
   total() { return this.basket().reduce((s, l) => s + this.net(l.prix) * (l.quantite || 0), 0); }
+  /** Date et heure d'envoi de la commande (heure locale du navigateur). */
+  quand(t: number) { return new Date(t).toLocaleString(LOCALE, { dateStyle: 'short', timeStyle: 'medium' }); }
   fmt(n: number) { return n.toLocaleString(LOCALE, { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
   showList = signal(false);
   /** Liste proposée dès le focus, sans saisie minimale : le catalogue complet (limité), filtré au fil de la frappe. */
@@ -151,6 +196,7 @@ export class Order implements OnDestroy {
   protected readonly liensBpl = [
     { label: L('Processus · contrôle de fonds', 'Process · funds check'), url: `${GATEWAY}/csp/pharma/EnsPortal.BPLEditor.zen?BP=Pharma.BPL.ControleFonds.bpl&$NAMESPACE=PHARMA` },
     { label: L('Processus · validation à 2 niveaux', 'Process · two-level approval'), url: `${GATEWAY}/csp/pharma/EnsPortal.BPLEditor.zen?BP=Pharma.BPL.ValidationDeuxNiveaux.bpl&$NAMESPACE=PHARMA` },
+    { label: L('Production (nouvelle interface) · PharmaFlux.CommandeBP', 'Production (new UI) · PharmaFlux.CommandeBP'), url: `${GATEWAY}/ui/interop/interop-editor/index.html?$NAMESPACE=PHARMA&$PRODUCTION=PharmaFlux.PharmaProduction` },
     { label: L('Analyzer · ventes par minute', 'Analyzer · sales per minute'), url: `${GATEWAY}/csp/pharma/_DeepSee.UI.Analyzer.zen?PIVOT=Pharma/Pivots/V_Commandes_Minute.pivot&$NAMESPACE=PHARMA` },
   ];
   msgValid = ''; busyValid = signal(false);
@@ -176,10 +222,16 @@ export class Order implements OnDestroy {
       : e.etat === 'Refusée' ? L('Refusée à la validation', 'Refused at validation') : e.etat === 'En attente de validation' ? L('En attente de validation', 'Awaiting approval') : L('En cours de traitement…', 'Processing…');
   }
   /** Interroge l'état de la commande (par sa session) toutes les 3 s : une commande en validation n'est placée, ou non, qu'après la décision. S'arrête quand l'état est définitif (ou livrée). */
+  /** Ajoute un jalon à l'historique quand l'état ou le statut de la commande change (l'heure est celle du navigateur). */
+  private noter(e: EtatCommande) {
+    const nom = [e.etat, e.statut].filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).join(' · '), h = this.histo();
+    if (nom && h.at(-1)?.nom !== nom) { this.histo.set([...h, { nom, t: Date.now() }]); this.garder(); }
+  }
+  heure(t: number) { return new Date(t).toLocaleTimeString(LOCALE, { timeStyle: 'medium' }); }
   private suivre(session?: string) {
     this.arreter(); this.etatCmd.set(null);
     if (!session) return;
-    const tour = () => this.api.etatCommande(session).subscribe({ next: e => { const av = this.etatCmd(); this.etatCmd.set(e); if (!av || av.etat !== e.etat || av.statut !== e.statut) this.live.pulse(); if (['Non placée', 'Rejetée', 'Refusée'].includes(e.etat) || e.statut === 'Livrée') this.arreter(); }, error: () => {} });
+    const tour = () => this.api.etatCommande(session).subscribe({ next: e => { const av = this.etatCmd(); this.etatCmd.set(e); this.noter(e); if (!av || av.etat !== e.etat || av.statut !== e.statut) this.live.pulse(); if (['Non placée', 'Rejetée', 'Refusée'].includes(e.etat) || e.statut === 'Livrée') this.arreter(); }, error: () => {} });
     tour(); this.minuteur = setInterval(tour, 3000);
   }
   private arreter() { if (this.minuteur) { clearInterval(this.minuteur); this.minuteur = null; } }
@@ -187,7 +239,7 @@ export class Order implements OnDestroy {
   send() {
     this.busy.set(true); this.err.set(''); this.trace.set(''); this.rep.set(null); this.arreter(); this.etatCmd.set(null);
     const ph = this.pharmacies().find(p => p.id === this.pharmacie);
-    this.recap.set({ pharmacie: ph ? `${ph.nom} (${ph.ville})` : String(this.pharmacie), canal: this.canal, circuit: this.circuit, remise: this.remise(), total: this.total(),
+    this.histo.set([]); this.recap.set({ heure: Date.now(), pharmacie: ph ? `${ph.nom} (${ph.ville})` : String(this.pharmacie), canal: this.canal, circuit: this.circuit, remise: this.remise(), total: this.total(),
       lignes: this.basket().map(l => ({ nom: l.nom, quantite: l.quantite, prixNet: this.net(l.prix), total: this.net(l.prix) * (l.quantite || 0) })) });
     const body: any = { pharmacie: this.pharmacie, canal: this.canal, lignes: this.basket().map(l => ({ produit: l.produit, quantite: l.quantite })) };
     if (this.circuit) body.circuit = this.circuit;

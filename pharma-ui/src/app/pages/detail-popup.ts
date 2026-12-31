@@ -88,7 +88,8 @@ export class DetailPopup implements OnInit {
     const cols = this.donnees()?.colonnes ?? [], pri = METIER[this.source()] ?? [];
     const f = this.fusion(), id = this.idCol(), se = this.sessCol();
     // numéro et session fusionnés : le numéro (loupe + lien vers la trace) prend la place de « Session trace »
-    const tete = [...(f ? [id] : []), ...pri.map(c => cols.indexOf(c)).filter(i => i >= 0 && !(f && i === se))];
+    // (l'identifiant figure aussi dans la liste métier : sans dédoublonnage, la colonne « N° commande » apparaissait deux fois)
+    const tete = [...new Set([...(f ? [id] : []), ...pri.map(c => cols.indexOf(c)).filter(i => i >= 0 && !(f && i === se))])];
     return [...tete, ...cols.map((_, i) => i).filter(i => !tete.includes(i) && !(f && i === se))];
   });
   idCol = computed(() => (this.donnees()?.colonnes ?? []).findIndex(c => /^n°/i.test(c)));

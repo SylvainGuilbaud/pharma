@@ -20,7 +20,7 @@ export class ChartCmp implements OnDestroy {
   type = input<'bar' | 'line' | 'doughnut' | 'pareto' | 'radar'>('bar');
   labels = input<string[]>([]);
   /** axe : série tracée en courbe sur un axe vertical supplémentaire à droite (y1, puis y2), d'échelle indépendante de celle de gauche. */
-  datasets = input<{ label: string; data: number[]; color?: string; axe?: 'y1' | 'y2'; barre?: boolean }[]>([]);
+  datasets = input<{ label: string; data: number[]; color?: string; axe?: 'y1' | 'y2'; barre?: boolean; pointille?: boolean; segment?: boolean; unite?: string; etiquettes?: string[] }[]>([]);
   horizontal = input(false);
   /** libellé sélectionné : les autres éléments sont estompés */
   selected = input('');
@@ -67,6 +67,24 @@ export class ChartCmp implements OnDestroy {
       else { const f = this.fenetre(); if (!f) return; x0 = x.getPixelForValue(f.from); x1 = x.getPixelForValue(f.to); }
       ctx.save(); ctx.fillStyle = 'rgba(55,58,139,.14)'; ctx.strokeStyle = '#373A8B'; ctx.setLineDash([5, 4]);
       ctx.fillRect(x0, a.top, x1 - x0, a.bottom - a.top); ctx.strokeRect(x0, a.top, x1 - x0, a.bottom - a.top); ctx.restore();
+    },
+  };
+  /** Plugin Chart.js : étiquette fine, en bleu de l'application, dans chaque tronçon de barre (séries « segment » qui portent des `etiquettes`), si elle y tient. */
+  private readonly troncons = {
+    id: 'troncons',
+    afterDatasetsDraw: (chart: Chart) => {
+      const ctx = chart.ctx; ctx.save(); ctx.font = '300 10px system-ui, -apple-system, sans-serif'; ctx.fillStyle = '#373A8B'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      chart.data.datasets.forEach((d, k) => {
+        const et = (d as unknown as { etiquettes?: string[] }).etiquettes; if (!et) return;
+        chart.getDatasetMeta(k).data.forEach((el, j) => {
+          const b = el as unknown as { x: number; y: number; base: number; width?: number; height?: number }, t = et[j]; if (!t || !Number.isFinite(b.x) || !Number.isFinite(b.base)) return;
+          const w = Math.abs(b.x - b.base) - 6; if (w < 12) return;
+          let u = t; while (u.length > 1 && ctx.measureText(u).width > w) u = u.slice(0, -1);
+          if (u.length < t.length) { if (u.length < 3) return; u = u.slice(0, -1) + '…'; }
+          ctx.fillText(u, (b.x + b.base) / 2, b.y);
+        });
+      });
+      ctx.restore();
     },
   };
   /** Plugin Chart.js : ligne du seuil du Pareto, avec étiquette « 80 % → k sur N ». */
@@ -118,8 +136,9 @@ export class ChartCmp implements OnDestroy {
         datasets: ds.map((d, i) => {
           const color = d.color ?? PALETTE[i % PALETTE.length];
           if (radar) return { label: d.label, data: d.data, borderColor: color, backgroundColor: color + '33', borderWidth: 2, pointRadius: 3, pointBackgroundColor: color, fill: true, tension: 0 };
+          if (!pareto && !donut && d.segment) return { type: 'bar' as const, label: d.label, data: d.data, etiquettes: d.etiquettes, stack: 'seg', unite: d.unite, backgroundColor: color + (i % 2 ? '66' : 'aa'), borderColor: '#fff', borderWidth: 1, borderRadius: 0 };
           if (!pareto && !donut && d.barre) return { type: 'bar' as const, label: d.label, data: d.data, stack: 'pile', backgroundColor: color, borderColor: color, borderWidth: 0, borderRadius: 0, order: 1 };
-          if (!pareto && !donut && d.axe) return { type: 'line' as const, label: d.label, data: d.data, yAxisID: d.axe, borderColor: color, backgroundColor: color, borderWidth: d.axe ? 1.5 : 2.5, tension: .5, pointRadius: d.axe === 'y1' ? 1.5 : d.axe === 'y2' ? 0 : 3, fill: false, order: -1, ...(d.axe === 'y2' ? { borderDash: [7, 5] } : {}) };   // order le plus bas : dessinée par-dessus les barres
+          if (!pareto && !donut && d.axe) return { type: 'line' as const, label: d.label, data: d.data, yAxisID: d.axe, borderColor: color, backgroundColor: color, borderWidth: d.axe ? 1.5 : 2.5, tension: .5, pointRadius: d.axe === 'y1' ? 1.5 : d.axe === 'y2' ? 0 : 3, fill: false, order: -1, ...(d.axe === 'y2' || d.pointille ? { borderDash: [7, 5] } : {}) };   // order le plus bas : dessinée par-dessus les barres
           if (pareto && i === 1) return { type: 'line' as const, label: d.label, data: d.data, yAxisID: 'y1', borderColor: '#6FB0AC', backgroundColor: '#6FB0AC', borderWidth: 2.5, tension: 0, pointRadius: 1.5, fill: false, order: -2 };
           if (pareto && i === 2) return { label: d.label, data: d.data, backgroundColor: '#6FB0AC99', borderColor: '#6FB0AC', borderWidth: 1, borderRadius: 3, order: 0, grouped: false, calque: true };   // calque turquoise translucide : barre plus fine à droite de celle de la région
           if (pareto && i === 0) return { label: d.label, data: d.data, grouped: false, backgroundColor: labels.map((_, k) => (k <= this.nSeuil ? color : color + '40')), borderColor: color, borderWidth: 0, borderRadius: 5 };
@@ -132,17 +151,20 @@ export class ChartCmp implements OnDestroy {
       const options: ChartConfiguration['options'] = {
         responsive: true, maintainAspectRatio: false, animation: false, onHover: (e, els) => { const t = e.native?.target as HTMLElement | undefined; if (t) t.style.cursor = els.length ? 'pointer' : 'default'; },
         onClick: (e, _els, chart) => { if (this.apresDrag) return; const r = chart.getElementsAtEventForMode(e.native as Event, base === 'line' ? 'index' : 'nearest', { intersect: base !== 'line' }, true); if (r.length) this.pick.emit(r[0].index); }, indexAxis: this.horizontal() && !pareto ? 'y' : 'x',
-        plugins: { legend: { display: donut || ds.length > 1, position: donut ? 'right' : 'top', labels: { usePointStyle: true, boxWidth: 8 } } },
+        plugins: { legend: { display: donut || (ds.length > 1 && !ds.some(d => d.segment)), position: donut ? 'right' : 'top', labels: { usePointStyle: true, boxWidth: 6, boxHeight: 6, padding: 10, font: { size: 11 },
+            // légende compacte : le texte prend la couleur de sa courbe
+            ...(donut ? {} : { generateLabels: (c: Chart) => Chart.defaults.plugins.legend.labels.generateLabels(c).map(l => ({ ...l, fontColor: String(l.strokeStyle ?? l.fillStyle ?? '#1c2a3d') })) }) } },
+          ...(ds.some(d => d.segment) ? { tooltip: { callbacks: { label: (c: unknown) => { const k = c as { dataset: { etiquettes?: string[]; unite?: string }; dataIndex: number; parsed: { x: number; y: number } }; return `${k.dataset.etiquettes?.[k.dataIndex] ?? ''} : ${Math.round(this.horizontal() ? k.parsed.x : k.parsed.y).toLocaleString('fr-FR')} ${k.dataset.unite ?? '€'}`; } } } } as never : {}) },
         scales: donut ? {} : radar ? { r: { beginAtZero: true, grid: { color: '#e3e8f1' }, angleLines: { color: '#e3e8f1' }, pointLabels: { font: { size: 11 } }, ticks: { backdropColor: 'transparent', callback: abrege } } } : {
-          x: { stacked: this.stacked() || ds.some(d => d.barre), offset: pareto || base === 'bar' || ds.some(d => d.barre) || undefined, grid: { display: this.horizontal() && !pareto, color: '#eef2f8' }, border: { display: false }, ticks: this.horizontal() && !pareto ? { callback: abrege } : {} },
-          y: { stacked: this.stacked() || ds.some(d => d.barre), grid: { color: '#eef2f8' }, border: { display: false }, ticks: this.horizontal() && !pareto ? {} : { callback: abrege, ...(cGauche ? { color: cGauche } : {}) } },
+          x: { stacked: this.stacked() || ds.some(d => d.barre || d.segment), offset: pareto || base === 'bar' || ds.some(d => d.barre) || undefined, grid: { display: this.horizontal() && !pareto, color: '#eef2f8' }, border: { display: false }, ticks: this.horizontal() && !pareto ? { callback: abrege } : {} },
+          y: { stacked: this.stacked() || ds.some(d => d.barre || d.segment), grid: { color: '#eef2f8' }, border: { display: false }, ticks: this.horizontal() && !pareto ? {} : { callback: abrege, ...(cGauche ? { color: cGauche } : {}) } },
           ...axeDroit('y1'), ...axeDroit('y2'),
           ...(pareto ? { y1: { position: 'right' as const, min: 0, max: 100, grid: { display: false }, border: { display: false }, ticks: { callback: (v: string | number) => v + ' %' } } } : {}),
         },
       };
       this.fenetre();   // la mise en évidence se redessine quand la fenêtre change
       if (this.chart && this.courant === type) { this.chart.data = data as never; this.chart.options = options; this.chart.update(); }
-      else { this.chart?.destroy(); this.courant = type; this.chart = new Chart(this.canvas().nativeElement, { type: base, data: data as never, options, plugins: [this.calque, this.surbrillance, this.ligneSeuil] }); this.ecouter(); }
+      else { this.chart?.destroy(); this.courant = type; this.chart = new Chart(this.canvas().nativeElement, { type: base, data: data as never, options, plugins: [this.calque, this.surbrillance, this.ligneSeuil, this.troncons] }); this.ecouter(); }
     });
   }
   /** Glisser-déposer horizontal : mousedown dans la zone du graphique, mousemove pour étendre, mouseup (n'importe où) pour valider. */

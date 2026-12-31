@@ -7,7 +7,7 @@ import { Observable, concat, map } from 'rxjs';
 /** Détail d'une cellule MDX : lignes de la table source (listing du cube), obtenues par DRILLTHROUGH (requête SQL dans le contexte de la cellule). */
 export interface Detail { colonnes: string[]; lignes: (string | number)[][]; /** true tant que le complément est en cours de chargement */ partiel?: boolean; }
 
-export interface Grille { colonnes: string[]; lignes: { libelle: string; valeurs: number[]; cle?: string; niveau?: string; dim?: string; hier?: string }[]; mdx: string; }
+export interface Grille { colonnes: string[]; lignes: { libelle: string; valeurs: number[]; cle?: string; niveau?: string; dim?: string; hier?: string; membres?: Record<string, string> }[]; mdx: string; }
 
 /** Niveau d'une hiérarchie du cube (Info/Filters) : « [Pharmacie].[H1].[Region] » et son libellé. */
 export interface Niveau { caption: string; dim: string; hier: string; niveau: string; }
@@ -93,6 +93,7 @@ function aplatir(raw: Brut): Grille {
   const cellules = raw.Result.CellData ?? [], n = colonnes.length;
   const lignes = (lignesT.length ? lignesT : [{ Members: [{ Name: '' }] }]).map((t, r) => ({
     libelle: nom(t), valeurs: cellules.slice(r * n, (r + 1) * n).map(c => Number(c.ValueLogical ?? 0) || 0),
+    membres: Object.fromEntries(t.Members.map((m, i) => [t.MemberInfo?.[i]?.dimName ?? String(i), m.Name])),
     cle: t.MemberInfo?.[0]?.memberKey, niveau: t.MemberInfo?.[0]?.levelName, dim: t.MemberInfo?.[0]?.dimName, hier: t.MemberInfo?.[0]?.hierName,
   }));
   return { colonnes, lignes, mdx: raw.Info.MDXText };
