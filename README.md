@@ -2,6 +2,24 @@
 
 > Version française : [README-fr.md](README-fr.md)
 
+## Overview (InterSystems Open Exchange)
+
+**PHARMA** shows a pharmaceutical distributor running on **one single InterSystems IRIS 2026.1 instance**: reference data and columnar fact tables, real-time analytics cubes, an interoperability production with human validation, a REST API and an Angular portal.
+It is a complete example where the same data serves the transaction, the message flow, the decision and the analysis, with no copy or synchronization between tools.
+
+**Live demo: <https://pharma.63-177-72-122.sslip.io>**: log in as `pharmacien.resp`, `logistique.resp` or `direction.co` (password `IRIS4Good/`), place an order on the *New order* page and watch the four charts on the right update in real time.
+
+What you can try:
+* **Orders and validation**: quick scenarios (simple order, expensive drug, more than €10,000 which triggers a two-level validation) and funds-control scenarios; per-role worklists; the full path in the Visual Trace.
+* **Real-time dashboards**: sales per minute, orders per minute and city, top 5 drugs and cities (each bar split into segments); every chart switches to a table, enlarges, drills down to source rows and opens in the Analyzer with the same query.
+* **Load generation**: launch *n* random orders over a chosen duration (up to 10,000, several batches in parallel, actual duration and failure list).
+* **Native DeepSee REST API** (*Pilotage* tab): each panel shows its MDX query and the matching REST call (`MDXExecute`, `PivotExecute`, `MDXDrillthrough`), a good training material.
+* **InterSystems Supply Chain Orchestrator**: the demo runs on the Supply Chain Orchestrator image (IRIS 2026.1). Its `SC` namespace holds the SC_Data.* model, fed from the PHARMA orders, stocks and receipts by `Pharma.SC.Projection`; its cubes feed the *Supply Chain* panels of the *Pilotage* tab, next to the PHARMA cubes.
+* **Swagger UI** (`/swagger/`), **JupyterLab** with Embedded Python (`/jupyter/`) and the IRIS Management Portal (Analyzer, Visual Trace, Production).
+
+Requirements: Docker with Compose. No IRIS license (image `supplychainorchestrator-community`). Start with `./up.sh`, then open <http://localhost:4304> (about 3 minutes on first start). Details below.
+An article presenting the project is in [article.md](article.md) (French).
+
 IRIS namespace **PHARMA**: a demo for pharmaceutical distributors showing the four IRIS technologies working as a single product.
 All data is **fictitious** (laboratories, pharmacies, prices, volumes); only the molecules and ATC codes are real.
 
