@@ -43,9 +43,6 @@ Toutes les données sont **fictives** (laboratoires, pharmacies, prix, volumes) 
 ### Circuits de traitement d'une commande
 ![Circuits de validation](docs/pharma/circuits-validation-fr.png)
 
-### Scénarios de démonstration
-![Scénarios de démo](docs/pharma/scenarios-demo-fr.png)
-
 Les PNG sont générés par `python3 docs/pharma/generer_schemas_fr.py` (Chrome headless ; version anglaise : `generer_schemas.py`).
 
 ## Démarrage
@@ -106,7 +103,7 @@ Comptes IRIS de démonstration (mot de passe `IRIS4Good/`, à changer hors démo
 
 `http://localhost:4304` : connexion avec l'un des comptes de démo (mot de passe `IRIS4Good/`), liste de travail par utilisateur (tâches des rôles dont il est membre, actualisation toutes les 3 s), validation/refus avec message, création de commandes, suivi des flux et lien vers le Visual Trace. Un sélecteur permet de changer d'utilisateur ; passer d'un tableau de bord à l'autre ou cliquer sur « Ouvrir la liste » bascule automatiquement sur le compte du profil (pharmacien.resp, logistique.resp, direction.co). La page « DeepSee » intègre les tableaux de bord DeepSee du dossier `Pharma` (DSW, namespace PHARMA). Sources : `pharma-ui/`, service `pharma-ui` du `docker-compose.yml` (`docker compose up -d --build pharma-ui`).
 
-**Nouvelle commande** (la page « Scénarios de démo » a été supprimée) :
+**Nouvelle commande** :
 * scénarios rapides simple / 1 niveau / 2 niveaux BPL, et boutons « Contrôle de fonds » (commande acceptée, compte suspendu, plafond dépassé, trésorerie insuffisante) ; la liste des pharmacies indique le budget restant et propose par défaut celle qui en a le plus ;
 * ligne « État de la commande » (actualisée toutes les 3 s, `GET /pharma/api/commandes/session/{session}`) : en cours, en attente de validation, placée, rejetée par le contrôle de fonds, non placée (aucun produit disponible), refusée ;
 * demande de validation intégrée à la page (Valider / Refuser avec message) ; la décision, le validateur, l'horodatage et le message remontent dans la page et dans la liste de travail, avec les validations précédentes de la même session ;
