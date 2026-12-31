@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom, switchMap } from 'rxjs';
 import { ChartCmp } from './chart';
+import { MiniTable } from './mini-table';
 import { DetailPopup } from './detail-popup';
 import { AUJOURDHUI, DetailLive } from './detail-live';
 import { Api, GATEWAY } from '../api';
@@ -20,19 +21,21 @@ const MDX = (debut: string, fin: string) => 'SELECT {[Measures].[Commandes]} ON 
 /** Minutes (HH:MM) des 30 dernières minutes en ordonnée, la plus récente en haut ; chaque barre est découpée par pharmacie (CA de la minute). Même rythme de rafraîchissement que les autres graphiques. */
 @Component({
   selector: 'app-ventes-pharmacies',
-  imports: [ChartCmp, DetailPopup],
+  imports: [ChartCmp, DetailPopup, MiniTable],
   template: `
     <section class="panel">
-      <h3>{{ titre }} <span class="liens"><button class="loupe" (click)="grand.set(true)" [title]="L('Agrandir', 'Enlarge')">⤢</button><a class="ana" href="#" (click)="$event.preventDefault(); analyseur()" title="Analyzer">↗</a></span></h3>
+      <h3>{{ titre }} <span class="liens"><button class="loupe" (click)="table.update(v => !v)" [title]="table() ? L('Graphique', 'Chart') : L('Tableau', 'Table')">{{ table() ? '📊' : '▦' }}</button><button class="loupe" (click)="grand.set(true)" [title]="L('Agrandir', 'Enlarge')">⤢</button><a class="ana" href="#" (click)="$event.preventDefault(); analyseur()" title="Analyzer">↗</a></span></h3>
       @if (erreur()) { <p class="error">{{ erreur() }}</p> }
       @else if (!grille()) { <p class="muted">…</p> }
       @else if (!minutes().length) { <p class="muted">{{ L('Aucune vente sur la période.', 'No sales in the period.') }}</p> }
+      @else if (table()) { <app-mini-table [colonnes]="cols()" [lignes]="rows()" /> }
       @else { <div class="defile"><div class="graph" [style.height.px]="hauteur()"><app-chart type="bar" [horizontal]="true" [labels]="libelles()" [datasets]="series()" (pick)="detail($event)" /></div></div> }
     </section>
     @if (grand()) {
       <div class="fond" (click)="grand.set(false)"><section class="grand" (click)="$event.stopPropagation()">
-        <h3>{{ titre }} <span class="liens"><a class="ana" href="#" (click)="$event.preventDefault(); analyseur()" title="Analyzer">↗</a><button class="loupe" (click)="grand.set(false)" [title]="L('Fermer', 'Close')">✕</button></span></h3>
-        <div class="defile haut"><div class="graph" [style.height.px]="hauteur(26)"><app-chart type="bar" [horizontal]="true" [labels]="libelles()" [datasets]="series()" (pick)="detail($event)" /></div></div>
+        <h3>{{ titre }} <span class="liens"><button class="loupe" (click)="table.update(v => !v)" [title]="table() ? L('Graphique', 'Chart') : L('Tableau', 'Table')">{{ table() ? '📊' : '▦' }}</button><a class="ana" href="#" (click)="$event.preventDefault(); analyseur()" title="Analyzer">↗</a><button class="loupe" (click)="grand.set(false)" [title]="L('Fermer', 'Close')">✕</button></span></h3>
+        @if (table()) { <app-mini-table style="--haut: 72vh" [colonnes]="cols()" [lignes]="rows()" /> } @else {
+        <div class="defile haut"><div class="graph" [style.height.px]="hauteur(26)"><app-chart type="bar" [horizontal]="true" [labels]="libelles()" [datasets]="series()" (pick)="detail($event)" /></div></div> }
       </section></div>
     }
     @if (dl.etat(); as d) { <app-detail-popup [titre]="d.titre" [source]="d.cube" [donnees]="d.donnees" [erreur]="d.erreur" (fermer)="dl.fermer()" /> }`,
@@ -51,6 +54,9 @@ export class VentesPharmacies implements OnInit, OnDestroy {
   protected readonly grille = signal<Grille | null>(null);
   protected readonly erreur = signal('');
   protected readonly grand = signal(false);
+  protected readonly table = signal(false);
+  protected readonly cols = computed(() => [L('Heure', 'Time'), L('Ville', 'City'), L('Commandes', 'Orders')]);
+  protected readonly rows = computed(() => this.minutes().flatMap(m => m.troncons.map(t => [m.nom, /\(([^)]+)\)\s*$/.exec(t.nom)?.[1] ?? t.nom, t.ca])));
   private fenetre: Fenetre30 | null = null;
   /** Une barre par minute avec ventes, la plus récente en haut. */
   protected readonly minutes = computed(() => barres(this.grille(), 'Heure', 'Pharmacie', 1000).sort((a, b) => b.nom.localeCompare(a.nom)));
@@ -65,7 +71,9 @@ export class VentesPharmacies implements OnInit, OnDestroy {
   async analyseur() {
     const f = this.fenetre; if (!f) return;
     try {
-      const res = await firstValueFrom(this.http.post<{ pivot: string }>('/pharma/api/pivot-mdx', { cube: 'PharmaVentes', titre: this.titre, mdx: MDX(f.debut, f.fin) }));
+      const res = await firstValueFrom(this.http.post<{ pivot: string }>('/pharma/api/pivot-mdx', { cube: 'PharmaVentes', titre: this.titre, mesure: '[Measures].[Commandes]', mesures: [{ spec: '[Measures].[Commandes]', text: 'Commandes' }],
+        lignes: { spec: '[Heure].[H1].[HeureMinute].Members', sous: '[Pharmacie].[H1].[Pharmacie].Members' },
+        filtres: [{ spec: '[Date].[H1].[Jour].&[NOW]', key: '&[NOW]', text: L("Aujourd'hui", 'Today') }, { spec: `[Heure].[H1].[HeureMinute].&[${f.debut}]:&[${f.fin}]`, key: `&[${f.debut}]:&[${f.fin}]`, text: `${f.debut}–${f.fin}` }] }));
       this.router.navigate(['/view'], { queryParams: vq(`${GATEWAY}/csp/pharma/_DeepSee.UI.Analyzer.zen?PIVOT=${res.pivot}.pivot&$NAMESPACE=PHARMA`, 'Analyzer · ' + this.titre) });
     } catch (e) { this.erreur.set(String((e as Error)?.message ?? e)); }
   }

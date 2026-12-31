@@ -9,6 +9,7 @@ import { L } from '../i18n';
 /** Paramètres de la route /view pour afficher une adresse dans le portail : ``[routerLink]="['/view']" [queryParams]="vq(url, titre)"``. */
 export const vq = (u: string, t = '') => ({ u, t });
 
+
 /** Adresse autorisée : chemin du même site (relayé vers IRIS par nginx) ou Swagger UI. */
 const permise = (u: string) => (u.startsWith('/') && !u.startsWith('//')) || u === SWAGGER;
 

@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom, forkJoin } from 'rxjs';
 import { ChartCmp } from './chart';
+import { MiniTable, nombre } from './mini-table';
 import { DetailPopup } from './detail-popup';
 import { AUJOURDHUI, DetailLive } from './detail-live';
 import { DeepSee, Grille } from '../deepsee';
@@ -17,18 +18,20 @@ const PIVOT = 'V_Commandes_Minute';
 /** Ventes du jour par heure:minute (pivot V_Commandes_Minute, API REST DeepSee) sur les 30 dernières minutes : CA en barres, boîtes et commandes en courbes. Clic sur une barre : lignes sources de la minute. */
 @Component({
   selector: 'app-ventes-minute',
-  imports: [ChartCmp, DetailPopup],
+  imports: [ChartCmp, DetailPopup, MiniTable],
   template: `
     <section class="panel">
-      <h3>{{ titre }} <span class="liens"><button class="loupe" (click)="grand.set(true)" [title]="L('Agrandir', 'Enlarge')">⤢</button><a class="ana" href="#" (click)="$event.preventDefault(); analyseur()" title="Analyzer">↗</a></span></h3>
+      <h3>{{ titre }} <span class="liens"><button class="loupe" (click)="table.update(v => !v)" [title]="table() ? L('Graphique', 'Chart') : L('Tableau', 'Table')">{{ table() ? '📊' : '▦' }}</button><button class="loupe" (click)="grand.set(true)" [title]="L('Agrandir', 'Enlarge')">⤢</button><a class="ana" href="#" (click)="$event.preventDefault(); analyseur()" title="Analyzer">↗</a></span></h3>
       @if (erreur()) { <p class="error">{{ erreur() }}</p> }
       @else if (!grille()) { <p class="muted">…</p> }
+      @else if (table()) { <app-mini-table [colonnes]="cols()" [lignes]="rows()" /> }
       @else { <div class="graph"><app-chart type="bar" [labels]="libelles()" [datasets]="series()" (pick)="detail($event)" /></div> }
     </section>
     @if (grand()) {
       <div class="fond" (click)="grand.set(false)"><section class="grand" (click)="$event.stopPropagation()">
-        <h3>{{ titre }} <span class="liens"><a class="ana" href="#" (click)="$event.preventDefault(); analyseur()" title="Analyzer">↗</a><button class="loupe" (click)="grand.set(false)" [title]="L('Fermer', 'Close')">✕</button></span></h3>
-        <div class="graph"><app-chart type="bar" [labels]="libelles()" [datasets]="series()" (pick)="detail($event)" /></div>
+        <h3>{{ titre }} <span class="liens"><button class="loupe" (click)="table.update(v => !v)" [title]="table() ? L('Graphique', 'Chart') : L('Tableau', 'Table')">{{ table() ? '📊' : '▦' }}</button><a class="ana" href="#" (click)="$event.preventDefault(); analyseur()" title="Analyzer">↗</a><button class="loupe" (click)="grand.set(false)" [title]="L('Fermer', 'Close')">✕</button></span></h3>
+        @if (table()) { <app-mini-table style="--haut: 70vh" [colonnes]="cols()" [lignes]="rows()" /> }
+        @else { <div class="graph"><app-chart type="bar" [labels]="libelles()" [datasets]="series()" (pick)="detail($event)" /></div> }
       </section></div>
     }
     @if (dl.etat(); as d) { <app-detail-popup [titre]="d.titre" [source]="d.cube" [donnees]="d.donnees" [erreur]="d.erreur" (fermer)="dl.fermer()" /> }`,
@@ -46,6 +49,9 @@ export class VentesMinute implements OnInit, OnDestroy {
   protected readonly grille = signal<Grille | null>(null);
   protected readonly erreur = signal('');
   protected readonly grand = signal(false);
+  protected readonly table = signal(false);
+  protected readonly cols = computed(() => [L('Heure', 'Time'), ...this.series().map(x => x.label)]);
+  protected readonly rows = computed(() => this.libelles().map((m, i) => [m, ...this.series().map(x => nombre(x.data[i] ?? 0))]).reverse());
   private timer?: ReturnType<typeof setInterval>;
 
   /** Toutes les minutes de la fenêtre (0 quand aucune commande) : l'axe du temps reste régulier. */

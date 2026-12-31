@@ -22,10 +22,10 @@ Parameter INTERVALLECOMMANDE = 15;
 /// Écart minimal, en secondes, entre deux messages de workflow simulés : au plus un toutes les 15 minutes.
 Parameter INTERVALLEWORKFLOW = 900;
 
-/// Simulation activée ? (interrupteur de l'UI de démo ; activée par défaut)
+/// Simulation activée ? Toujours : les changements d'état sont automatiques et ne sont plus pilotables par l'utilisateur (plus d'interrupteur dans l'UI).
 ClassMethod Actif() As %Boolean
 {
-	Quit +$GET(^Pharma.Sim("Actif"),1)
+	Quit 1
 }
 
 /// Contournement de la dotation globale : si activé, le contrôle de fonds (BPL Pharma.BPL.ControleFonds) accepte toutes les commandes sans engager de budget,

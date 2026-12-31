@@ -380,6 +380,11 @@ ClassMethod PivotMdx() As %Status
 			If +tBody.lignes.tete { Set tL.headEnabled=1,tL.headCount=+tBody.lignes.tete }
 			If tBody.lignes.ordre'="" { Set tL.orderEnabled=1,tL.orderExpression=tBody.mesure,tL.orderDirection=tBody.lignes.ordre }
 			Do tPivot.rowLevels.Insert(tL)
+			If tBody.lignes.sous'="" {
+				// second niveau de lignes (croisement)
+				Set tL2=##class(%DeepSee.Dashboard.PivotLevel).%New(),tL2.spec=tBody.lignes.sous
+				Do tPivot.rowLevels.Insert(tL2)
+			}
 		}
 		If tBody.colonnes'="" {
 			Set tC=##class(%DeepSee.Dashboard.PivotLevel).%New(),tC.spec=tBody.colonnes
@@ -833,7 +838,7 @@ ClassMethod Simulation() As %Status
 ClassMethod PiloterSimulation() As %Status
 {
 	Set tBody=..CorpsJSON()
-	If tBody.%IsDefined("actif") { If tBody.actif { Do ##class(Pharma.Sim.Control).Demarrer() } Else { Do ##class(Pharma.Sim.Control).Arreter() } }
+	// la simulation est toujours active : le champ « actif » est ignoré
 	If tBody.%IsDefined("contournerFonds") Do ##class(Pharma.Sim.Control).ContournerFonds(''tBody.contournerFonds)
 	Quit ..Reponse(..EtatSimulation())
 }

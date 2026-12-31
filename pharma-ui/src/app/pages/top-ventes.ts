@@ -4,6 +4,7 @@ import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { map, switchMap } from 'rxjs';
 import { ChartCmp } from './chart';
+import { MiniTable, nombre } from './mini-table';
 import { DetailPopup } from './detail-popup';
 import { AUJOURDHUI, DetailLive } from './detail-live';
 import { Api, GATEWAY } from '../api';
@@ -49,26 +50,29 @@ type Ville = Barre;
  *  Clic sur une barre : lignes sources ; « ↗ Analyzer » : pivot correspondant (tout l'historique du jour, sans la fenêtre de 30 minutes). */
 @Component({
   selector: 'app-top-ventes',
-  imports: [ChartCmp, DetailPopup],
+  imports: [ChartCmp, DetailPopup, MiniTable],
   template: `
     <section class="panel">
-      <h3>{{ L('Top 5 médicaments', 'Top 5 drugs') }} · {{ MINUTES }} min <span class="liens"><button class="loupe" (click)="grand.set('produits')" [title]="L('Agrandir', 'Enlarge')">⤢</button><a class="ana" href="#" (click)="$event.preventDefault(); analyseur('produits')" title="Analyzer">↗</a></span></h3>
+      <h3>{{ L('Top 5 médicaments', 'Top 5 drugs') }} · {{ MINUTES }} min <span class="liens"><button class="loupe" (click)="basculer('produits')" [title]="table()['produits'] ? L('Graphique', 'Chart') : L('Tableau', 'Table')">{{ table()['produits'] ? '📊' : '▦' }}</button><button class="loupe" (click)="grand.set('produits')" [title]="L('Agrandir', 'Enlarge')">⤢</button><a class="ana" href="#" (click)="$event.preventDefault(); analyseur('produits')" title="Analyzer">↗</a></span></h3>
       @if (erreur()) { <p class="error">{{ erreur() }}</p> } @else if (!produits()) { <p class="muted">…</p> }
       @else if (vide()) { <p class="muted">{{ L('Aucune vente sur la période.', 'No sales in the period.') }}</p> }
+      @else if (table()['produits']) { <app-mini-table [colonnes]="cols('produits')" [lignes]="rows('produits')" [nbTexte]="2" /> }
       @else { <div class="graph"><app-chart type="bar" [horizontal]="true" [labels]="libProduits()" [datasets]="serieProduits()" (pick)="detailProduit($event)" /></div> }
     </section>
     <section class="panel">
-      <h3>{{ L('Top 5 villes', 'Top 5 cities') }} · {{ MINUTES }} min <span class="liens"><button class="loupe" (click)="grand.set('villes')" [title]="L('Agrandir', 'Enlarge')">⤢</button><a class="ana" href="#" (click)="$event.preventDefault(); analyseur('villes')" title="Analyzer">↗</a></span></h3>
+      <h3>{{ L('Top 5 villes', 'Top 5 cities') }} · {{ MINUTES }} min <span class="liens"><button class="loupe" (click)="basculer('villes')" [title]="table()['villes'] ? L('Graphique', 'Chart') : L('Tableau', 'Table')">{{ table()['villes'] ? '📊' : '▦' }}</button><button class="loupe" (click)="grand.set('villes')" [title]="L('Agrandir', 'Enlarge')">⤢</button><a class="ana" href="#" (click)="$event.preventDefault(); analyseur('villes')" title="Analyzer">↗</a></span></h3>
       @if (!produits()) { <p class="muted">…</p> } @else if (!villes().length) { <p class="muted">{{ L('Aucune vente sur la période.', 'No sales in the period.') }}</p> }
+      @else if (table()['villes']) { <app-mini-table [colonnes]="cols('villes')" [lignes]="rows('villes')" [nbTexte]="2" /> }
       @else { <div class="graph"><app-chart type="bar" [horizontal]="true" [labels]="libVilles()" [datasets]="serieVilles()" (pick)="detailVille($event)" /></div> }
     </section>
     @if (grand(); as g) {
       <div class="fond" (click)="grand.set(null)"><section class="grand" (click)="$event.stopPropagation()">
-        <h3>{{ g === 'produits' ? L('Top 5 médicaments', 'Top 5 drugs') : L('Top 5 villes', 'Top 5 cities') }} · {{ MINUTES }} min <button class="loupe" (click)="grand.set(null)" [title]="L('Fermer', 'Close')">✕</button></h3>
+        <h3>{{ g === 'produits' ? L('Top 5 médicaments', 'Top 5 drugs') : L('Top 5 villes', 'Top 5 cities') }} · {{ MINUTES }} min <span class="liens"><button class="loupe" (click)="basculer(g)" [title]="table()[g] ? L('Graphique', 'Chart') : L('Tableau', 'Table')">{{ table()[g] ? '📊' : '▦' }}</button><button class="loupe" (click)="grand.set(null)" [title]="L('Fermer', 'Close')">✕</button></span></h3>
+        @if (table()[g]) { <app-mini-table style="--haut: 70vh" [colonnes]="cols(g)" [lignes]="rows(g)" [nbTexte]="2" /> } @else {
         <div class="graph">
           @if (g === 'produits') { <app-chart type="bar" [horizontal]="true" [labels]="libProduits()" [datasets]="serieProduits()" (pick)="detailProduit($event)" /> }
           @else { <app-chart type="bar" [horizontal]="true" [labels]="libVilles()" [datasets]="serieVilles()" (pick)="detailVille($event)" /> }
-        </div>
+        </div> }
       </section></div>
     }
     @if (dl.etat(); as d) { <app-detail-popup [titre]="d.titre" [source]="d.cube" [donnees]="d.donnees" [erreur]="d.erreur" (fermer)="dl.fermer()" /> }`,
@@ -84,6 +88,10 @@ export class TopVentes implements OnInit, OnDestroy {
   protected readonly villes = signal<Ville[]>([]);
   protected readonly grand = signal<'produits' | 'villes' | null>(null);
   protected readonly erreur = signal('');
+  protected readonly table = signal<Record<string, boolean>>({ produits: false, villes: false });
+  protected basculer(q: string) { this.table.update(t => ({ ...t, [q]: !t[q] })); }
+  protected cols(q: string) { return [q === 'produits' ? L('Médicament', 'Drug') : L('Ville', 'City'), q === 'produits' ? L('Ville', 'City') : L('Médicament', 'Drug'), L('CA HT (€)', 'Sales (€)')]; }
+  protected rows(q: string) { return (q === 'produits' ? this.listeProduits() : this.villes()).flatMap(b => b.troncons.map(t => [b.nom, t.nom, nombre(t.ca)])); }
   private fenetre?: Fenetre30;
   private timer?: ReturnType<typeof setInterval>;
 

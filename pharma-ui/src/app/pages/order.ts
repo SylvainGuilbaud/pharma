@@ -34,18 +34,19 @@ interface Recap { heure?: number; pharmacie: string; canal: string; circuit: str
       <button class="sec" (click)="agir($event, 0, () => fonds('suspendu'))" [title]="titreLien(0)">{{ L('Compte suspendu', 'Suspended account') }}</button>
       <button class="sec" (click)="agir($event, 0, () => fonds('plafond'))" [title]="titreLien(0)">{{ L('Plafond par commande dépassé', 'Order ceiling exceeded') }}</button>
       <button class="sec" (click)="agir($event, 0, () => fonds('tresorerie'))" [title]="titreLien(0)">{{ L('Trésorerie insuffisante', 'Insufficient treasury') }}</button>
+      <label class="byp" [title]="L('Le contrôle de fonds accepte toutes les commandes (aucun budget engagé) : tous les scénarios de démo aboutissent', 'Funds control accepts every order (no budget committed): all demo scenarios succeed')"><input type="checkbox" [checked]="contourne()" (change)="contourner($any($event.target).checked)"> {{ L('Contourner la dotation globale', 'Bypass the global allocation') }}</label>
       </div>
       <div class="ligne">
       <p class="rafale">
         <button class="sec" (click)="agir($event, 3, () => rafale.lancer(rafN, rafMin))" [title]="titreLien(3)">{{ L('Lancer', 'Start') }}</button>
-        <input type="number" min="1" max="500" [(ngModel)]="rafN" class="num"> {{ L('commandes simples aléatoires sur les', 'random simple orders over the next') }}
-        <input type="number" min="1" max="120" [(ngModel)]="rafMin" class="num"> {{ L('prochaines minutes', 'minutes') }}
+        <input type="number" min="1" max="10000" [(ngModel)]="rafN" class="num"> {{ L('commandes simples aléatoires sur les', 'random simple orders over the next') }}
+        <input type="number" min="0.05" max="120" step="0.1" [(ngModel)]="rafMin" class="num"> {{ L('prochaines minutes', 'minutes') }}
       </p>
       @for (l of rafale.lots(); track l.id) {
         <div class="lot" [style.--c]="l.couleur">
           <span class="pastille"></span>
-          <b>{{ l.total }} {{ L('commandes', 'orders') }} · {{ l.minutes }} min</b>
-          @if (l.termine) { <span class="chrono">✓ {{ L('terminé', 'done') }} {{ heure(l.termine) }}</span> } @else { <span class="chrono">⏱ {{ chrono(rafale.reste(l)) }}</span> }
+          <b>{{ l.total }} {{ L('commandes', 'orders') }} · {{ duree(l.minutes) }}</b>
+          @if (l.termine) { <span class="chrono">✓ {{ L('terminé', 'done') }} {{ heure(l.termine) }}</span> } @else { <span class="chrono">⏱ {{ chrono(rafale.reste(l)) }}</span> <span class="muted">{{ L('lancé à', 'started at') }} {{ heure(l.debut) }}</span> }
           <span>{{ l.envoyees }} / {{ l.total }} {{ L('envoyées', 'sent') }}@if (l.echecs) { · {{ l.echecs }} {{ L('échec(s)', 'failed') }} }</span>
           @if (l.echecs) { <button class="sec mini" (click)="basculerEchecs(l.id)">{{ echecsOuverts().has(l.id) ? '▾' : '▸' }} {{ L('Voir les échecs', 'View failures') }}</button> }
           <button class="sec mini fin" (click)="rafale.annuler(l.id)">{{ l.termine ? '✕ ' + L('Effacer', 'Clear') : L('Arrêter', 'Stop') }}</button>
@@ -63,7 +64,6 @@ interface Recap { heure?: number; pharmacie: string; canal: string; circuit: str
       <label>{{ t.search }}<input class="rech" [(ngModel)]="q" [placeholder]="t.search" (input)="search()" (focus)="open()" (blur)="close()"></label>
       <label>{{ t.pharmacy }}<select [(ngModel)]="pharmacie" (ngModelChange)="search()">@for (p of pharmacies(); track p.id) { <option [ngValue]="p.id">{{ p.nom }} ({{ p.ville }}){{ libReste(p) }}</option> }</select></label>
       <label>{{ t.channel }}<select [(ngModel)]="canal"><option>Portail</option><option>Mobile</option><option>EDI</option><option>Téléphone</option></select></label>
-      <label>{{ t.circuit }}<select [(ngModel)]="circuit"><option value="">{{ t.circuitAuto }}</option><option value="pyprod">{{ L('1 niveau', '1 level') }}</option><option value="bpl">{{ L('2 niveaux (processus)', '2 levels (process)') }}</option></select></label>
     </div>
       @if (showList()) {
         <p class="muted nb">{{ found().length }} {{ t.productsAvailable }}</p>
@@ -119,7 +119,8 @@ interface Recap { heure?: number; pharmacie: string; canal: string; circuit: str
     @if (err()) { <p class="error">{{ err() }}@if (trace()) { · <a [routerLink]="['/view']" [queryParams]="vq(gw + trace(), 'Visual Trace')">🔍 {{ t.openTrace }}</a> }</p> }
     </div>
     <aside class="droite"><app-ventes-minute /><app-ventes-pharmacies /><app-top-ventes /></aside></div>`,
-  styles: `.lot { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .9rem; margin: .35rem 0 0; padding: .35rem .7rem; border-radius: 8px; border-left: 5px solid var(--c); background: color-mix(in srgb, var(--c) 16%, #fff); font-size: .85rem; } .lot .pastille { width: .65rem; height: .65rem; border-radius: 50%; background: var(--c); } .lot .chrono { background: #fff; } .lot .echecs { flex: 1 1 100%; margin: .2rem 0 0; padding-left: 1.1rem; font-size: .78rem; max-height: 9rem; overflow-y: auto; } .lot .echecs time { font-weight: 600; color: var(--blue); } .lot button.fin { margin-left: auto; } .lot button {  padding: .15rem .7rem; font-size: .8rem; }
+  styles: `.byp { display: inline-flex; align-items: center; gap: .35rem; font-size: .85rem; margin-left: .4rem; cursor: pointer; }
+    .lot { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .9rem; margin: .35rem 0 0; padding: .35rem .7rem; border-radius: 8px; border-left: 5px solid var(--c); background: color-mix(in srgb, var(--c) 16%, #fff); font-size: .85rem; } .lot .pastille { width: .65rem; height: .65rem; border-radius: 50%; background: var(--c); } .lot .chrono { background: #fff; } .lot .echecs { flex: 1 1 100%; margin: .2rem 0 0; padding-left: 1.1rem; font-size: .78rem; max-height: 9rem; overflow-y: auto; } .lot .echecs time { font-weight: 600; color: var(--blue); } .lot button.fin { margin-left: auto; } .lot button {  padding: .15rem .7rem; font-size: .8rem; }
     .etat-cmd .trace { text-decoration: none; margin-right: .4rem; }
     .histo { display: flex; flex-wrap: wrap; gap: .2rem .9rem; margin-top: .15rem; font-size: .72rem; font-weight: 400; color: #5b6b82; } .jalon time { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--blue); }
     .relatif { position: relative; } button.aide.coin { position: absolute; top: .5rem; right: .6rem; } .aide-ligne { margin: 0 0 .4rem; } button.aide { background: none; padding: .1rem .2rem; font-size: 1.1rem; line-height: 1; } .aide-texte { margin: 0 2.2rem .6rem 0; }
@@ -142,7 +143,12 @@ export class Order implements OnDestroy {
     if (ev.ctrlKey || ev.metaKey) { const l = this.liensBpl[i]; this.router.navigate(['/view'], { queryParams: vq(l.url, l.label) }); } else action();
   }
   protected titreLien(i: number) { return `${L('Ctrl/⌘ + clic', 'Ctrl/⌘ + click')} : ${this.liensBpl[i].label}`; }
+  /** Durée d'un lot : en secondes sous la minute, sinon en minutes (décimales conservées). */
+  protected duree(m: number) { return m < 1 ? `${Math.round(m * 60)} s` : `${+m.toFixed(2)} min`; }
   protected readonly aide = signal(false);
+  /** Contournement de la dotation globale (état du serveur) : le contrôle de fonds accepte toutes les commandes. */
+  protected readonly contourne = signal(false);
+  protected contourner(v: boolean) { this.api.contournerFonds(v).subscribe(r => this.contourne.set(!!r.contournerFonds)); }
   protected readonly echecsOuverts = signal<Set<number>>(new Set());
   protected basculerEchecs(id: number) { this.echecsOuverts.update(s => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; }); }
   protected rafN = 10; protected rafMin = 1;
@@ -161,6 +167,7 @@ export class Order implements OnDestroy {
   constructor() {
     try { const d = JSON.parse(sessionStorage.getItem(Order.CLE) ?? 'null'); if (d) { this.rep.set(d.rep ?? null); this.err.set(d.err ?? ''); this.trace.set(d.trace ?? ''); this.recap.set(d.recap ?? null); this.histo.set(d.histo ?? []); } } catch { /* ignoré */ }
     this.suivre(this.rep()?.session);
+    this.api.simulation().subscribe({ next: r => this.contourne.set(!!r.contournerFonds), error: () => {} });
     this.api.pharmacies().subscribe(p => { this.pharmacies.set(p); if (p.length) this.pharmacie = p.reduce((m, x) => (x.resteBudget ?? -1) > (m.resteBudget ?? -1) ? x : m, p[0]).id; this.search(); }); }
   readonly seuil = SEUIL_VALIDATION; readonly seuilBpl = SEUIL_BPL;
   libReste(p: Pharmacie) { return p.resteBudget == null ? '' : ` · ${L('reste', 'left')} ${Math.round(p.resteBudget).toLocaleString(LOCALE)} €`; }
@@ -179,7 +186,7 @@ export class Order implements OnDestroy {
   add(p: Dispo, n: number) { this.basket.update(b => [...b, { produit: p.produit, nom: p.nom, quantite: n, prix: p.prix }]); this.q = ''; this.search(); }
   remove(i: number) { this.basket.update(b => b.filter((_, k) => k !== i)); }
   quick(nom: string, n: number, circuit = '') {
-    this.api.disponibilites(this.pharmacie, nom, 1).subscribe(r => { if (!r.length) { this.err.set(this.t.noProduct); return; } this.err.set(''); this.basket.set([{ produit: r[0].produit, nom: r[0].nom, quantite: n, prix: r[0].prix }]); this.circuit = circuit; });
+    this.api.disponibilites(this.pharmacie, nom, 1).subscribe(r => { if (!r.length) { this.err.set(this.t.noProduct); return; } this.err.set(''); this.basket.set([{ produit: r[0].produit, nom: r[0].nom, quantite: n, prix: r[0].prix }]); });
   }
   /** Scénarios du contrôle de fonds : choisit le client adapté et remplit le panier ; la commande part avec « Envoyer ». */
   fonds(cas: 'accepte' | 'suspendu' | 'plafond' | 'tresorerie') {
