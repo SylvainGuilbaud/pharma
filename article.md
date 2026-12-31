@@ -72,3 +72,7 @@ Le premier démarrage construit l'interface et déploie tout (bases, espace de n
 Le projet n'est pas un tutoriel sur une fonctionnalité, mais un exemple complet : **la même donnée sert à la transaction, au flux, à la décision et à l'analyse**, sans copie ni synchronisation entre outils. Une commande passée sur le portail apparaît quelques secondes plus tard dans un graphique, une trace de production et un cube, parce que ce sont les mêmes tables.
 
 Le code est organisé en trois dossiers : `src/` (classes IRIS, cubes, pivots), `pyprod/` (la production en Python embarqué) et `pharma-ui/` (le portail Angular).
+
+---
+
+Projet publié sous licence MIT.

@@ -149,3 +149,7 @@ curl -u 'pharmacien.resp:IRIS4Good/' -X POST -H 'Content-Type: application/json'
 ## Pas encore fait
 
 ruptures prévisionnelles, recherche vectorielle en langage naturel (assistant), modèle document.
+
+## Licence
+
+MIT : voir [LICENSE](LICENSE). Les données de la démo sont fictives.

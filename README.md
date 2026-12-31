@@ -158,3 +158,7 @@ curl -u 'pharmacien.resp:IRIS4Good/' -X POST -H 'Content-Type: application/json'
 ## Not done yet
 
 Forecast stock-outs, natural-language vector search (assistant), document model.
+
+## License
+
+MIT: see [LICENSE](LICENSE). The demo data is fictitious.
